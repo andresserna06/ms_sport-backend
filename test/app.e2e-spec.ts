@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { PERMISSION_VALIDATION_CLIENT } from '../src/authorization/ports/permission-validation.client.port';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -10,7 +11,12 @@ describe('AppController (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(PERMISSION_VALIDATION_CLIENT)
+      .useValue({
+        validate: jest.fn().mockResolvedValue({ allowed: true }),
+      })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();

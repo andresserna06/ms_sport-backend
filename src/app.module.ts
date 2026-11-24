@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { VenuesModule } from './venues/venues.module';
 import { SeatingZonesModule } from './seating-zones/seating-zones.module';
 import { TournamentVenuesModule } from './tournament-venues/tournament-venues.module';
@@ -28,9 +29,12 @@ import { PlayerProfileModule } from './player-profile/player-profile.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ScoringEventsModule } from './scoring-events/scoring-events.module';
 import { RegistrationsModule } from './registrations/registrations.module';
+import { AuthorizationModule } from './authorization/authorization.module';
+import { RemotePermissionGuard } from './authorization/guards/remote-permission.guard';
 
 @Module({
   imports: [
+    AuthorizationModule,
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -74,6 +78,12 @@ import { RegistrationsModule } from './registrations/registrations.module';
     BetsModule,
     BallsModule,
     SpatialPositionsModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: RemotePermissionGuard,
+    },
   ],
 })
 export class AppModule {}

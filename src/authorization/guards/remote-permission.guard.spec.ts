@@ -17,9 +17,24 @@ describe('RemotePermissionGuard', () => {
     } as any;
     return { guard, client, context };
   };
-
   it('allows public routes', async () => {
-    const { guard, client, context } = createContext({}, true);
+    const { guard, client, context } = createContext(
+      { headers: {}, method: 'GET', baseUrl: '', route: { path: '/' } },
+      true,
+    );
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(client.validate).not.toHaveBeenCalled();
+  });
+
+  it('allows OPTIONS preflight without calling remote validation', async () => {
+    const { guard, client, context } = createContext({
+      headers: {},
+      method: 'OPTIONS',
+      baseUrl: '/teams',
+      route: { path: '/' },
+    });
+
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(client.validate).not.toHaveBeenCalled();
   });
@@ -31,6 +46,7 @@ describe('RemotePermissionGuard', () => {
       baseUrl: '',
       route: { path: '/sports' },
     });
+
     await expect(guard.canActivate(context)).rejects.toMatchObject({
       errorCase: ErrorCase.UNAUTHORIZED,
     });
@@ -53,6 +69,39 @@ describe('RemotePermissionGuard', () => {
     });
   });
 
+  it('calculates /teams/{id} for GET /teams/:id', async () => {
+    const request = {
+      headers: { authorization: 'Bearer token' },
+      method: 'GET',
+      baseUrl: '/teams',
+      route: { path: '/:id' },
+    };
+    const { guard, client, context } = createContext(request);
+    client.validate.mockResolvedValue({ allowed: true });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(client.validate).toHaveBeenCalledWith('Bearer token', {
+      url: '/teams/{id}',
+      method: 'GET',
+    });
+  });
+
+  it('calculates /teams/{teamId}/sports/{sportId} preserving param names', async () => {
+    const request = {
+      headers: { authorization: 'Bearer token' },
+      method: 'GET',
+      baseUrl: '',
+      route: { path: '/teams/:teamId/sports/:sportId' },
+    };
+    const { guard, client, context } = createContext(request);
+    client.validate.mockResolvedValue({ allowed: true });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(client.validate).toHaveBeenCalledWith('Bearer token', {
+      url: '/teams/{teamId}/sports/{sportId}',
+      method: 'GET',
+    });
+  });
   it('throws 403 when remote denies permission', async () => {
     const request = {
       headers: { authorization: 'Bearer token' },

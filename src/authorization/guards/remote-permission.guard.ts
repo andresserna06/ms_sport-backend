@@ -23,6 +23,11 @@ export class RemotePermissionGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<Request>();
+    if (request.method.toUpperCase() === 'OPTIONS') {
+      return true;
+    }
+
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -30,8 +35,6 @@ export class RemotePermissionGuard implements CanActivate {
     if (isPublic) {
       return true;
     }
-
-    const request = context.switchToHttp().getRequest<Request>();
     const authorizationHeader = this.getAuthorizationHeader(request);
     const url = this.getCanonicalUrl(request);
     const method = this.getMethod(request);
