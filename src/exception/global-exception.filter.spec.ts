@@ -22,6 +22,9 @@ describe('GlobalExceptionFilter', () => {
     [ErrorCase.ALREADY_EXISTS, 409],
     [ErrorCase.INVALID_STATE, 409],
     [ErrorCase.INVALID_OPERATION, 400],
+    [ErrorCase.UNAUTHORIZED, 401],
+    [ErrorCase.FORBIDDEN, 403],
+    [ErrorCase.SERVICE_UNAVAILABLE, 503],
   ])('maps %s to HTTP %i using { errorCase, message }', (errorCase, code) => {
     const { host, status, json } = buildHost();
 

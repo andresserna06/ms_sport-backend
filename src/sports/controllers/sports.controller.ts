@@ -9,7 +9,9 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { RemotePermissionGuard } from '../../authorization/guards/remote-permission.guard';
 import { IdParam } from '../../common/decorators/id-param.decorator';
 import { idParamPipe } from '../../common/pipes/id-param.pipe';
 import { CreateSportDto } from '../dtos/create-sport.dto';
@@ -19,6 +21,7 @@ import { UpdateSportDto } from '../dtos/update-sport.dto';
 import { SportsService } from '../services/sports.service';
 
 @Controller('sports')
+@UseGuards(RemotePermissionGuard)
 export class SportsController {
   constructor(private readonly sportsService: SportsService) {}
 
