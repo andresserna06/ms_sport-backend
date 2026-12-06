@@ -1,4 +1,4 @@
-import { ApplicationException } from '../../exception/application.exception';
+﻿import { ApplicationException } from '../../exception/application.exception';
 import { ErrorCase } from '../../exception/error-case.enum';
 import {
   DuplicateRecordError,
@@ -38,7 +38,7 @@ describe('TicketsService', () => {
     fansService = { findOne: jest.fn().mockResolvedValue({ id: 1, active: true }) };
     matchesService = { findOne: jest.fn().mockResolvedValue({ id: 1, venueId: 7 }) };
     seatingZonesService = {
-      findOne: jest.fn().mockResolvedValue({ id: 1, venueId: 7, capacity: 2 }),
+      findOne: jest.fn().mockResolvedValue({ id: 1, venueId: 7, capacity: 2, active: true }),
     };
     service = new TicketsService(
       repository,
@@ -51,9 +51,19 @@ describe('TicketsService', () => {
 
   describe('issuing rules (proposal)', () => {
     it('answers 409 when the zone belongs to another venue', async () => {
-      seatingZonesService.findOne.mockResolvedValue({ id: 1, venueId: 8, capacity: 2 });
+      seatingZonesService.findOne.mockResolvedValue({ id: 1, venueId: 8, capacity: 2, active: true });
 
       await expect(service.create(dto)).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_STATE });
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when the seating zone is inactive', async () => {
+      seatingZonesService.findOne.mockResolvedValue({ id: 1, venueId: 7, capacity: 2, active: false });
+
+      await expect(service.create(dto)).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_STATE,
+        message: 'La localidad 1 está inactiva',
+      });
       expect(repository.save).not.toHaveBeenCalled();
     });
 
@@ -71,7 +81,7 @@ describe('TicketsService', () => {
     });
 
     it('does not limit tickets when the zone has no capacity set', async () => {
-      seatingZonesService.findOne.mockResolvedValue({ id: 1, venueId: 7, capacity: null });
+      seatingZonesService.findOne.mockResolvedValue({ id: 1, venueId: 7, capacity: null, active: true });
 
       await expect(service.create(dto)).resolves.toMatchObject({ id: 1 });
       expect(repository.countByMatchAndSeatingZone).not.toHaveBeenCalled();

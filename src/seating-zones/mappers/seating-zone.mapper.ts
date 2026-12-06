@@ -13,6 +13,7 @@ export class SeatingZoneMapper {
     entity.name = dto.name;
     entity.capacity = dto.capacity ?? null;
     entity.price = dto.price;
+    entity.active = dto.active ?? true;
     return entity;
   }
 
@@ -22,6 +23,7 @@ export class SeatingZoneMapper {
     entity.name = dto.name;
     entity.capacity = dto.capacity ?? null;
     entity.price = dto.price;
+    entity.active = dto.active ?? entity.active;
     return entity;
   }
 
@@ -32,6 +34,7 @@ export class SeatingZoneMapper {
       name: entity.name,
       capacity: entity.capacity,
       price: entity.price,
+      active: entity.active,
     };
   }
 

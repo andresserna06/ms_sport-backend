@@ -5,6 +5,7 @@ import {
 } from '../../common/persistence/database-errors';
 import { ApplicationException } from '../../exception/application.exception';
 import { ErrorCase } from '../../exception/error-case.enum';
+import { VenuesService } from '../../venues/services/venues.service';
 import { CreateSeatingZoneDto } from '../dtos/create-seating-zone.dto';
 import { SeatingZoneResponseDto } from '../dtos/seating-zone-response.dto';
 import { UpdateSeatingZoneDto } from '../dtos/update-seating-zone.dto';
@@ -14,6 +15,12 @@ import {
   SEATING_ZONES_REPOSITORY,
   type SeatingZoneRepository,
 } from '../repositories/seating-zone.repository';
+
+export interface SeatingZoneQuery {
+  venueId?: number;
+  active?: boolean;
+  all?: boolean;
+}
 
 const MESSAGES: PersistenceMessages = {
   singular: 'la localidad',
@@ -29,15 +36,31 @@ export class SeatingZonesService {
     @Inject(SEATING_ZONES_REPOSITORY)
     private readonly repository: SeatingZoneRepository,
     private readonly mapper: SeatingZoneMapper,
+    private readonly venuesService: VenuesService,
   ) {}
 
   async create(dto: CreateSeatingZoneDto): Promise<SeatingZoneResponseDto> {
+    await this.venuesService.findOne(dto.venueId);
     const saved = await this.save(this.mapper.toEntity(dto));
     return this.mapper.toResponseDto(saved);
   }
 
-  async findAll(): Promise<SeatingZoneResponseDto[]> {
-    return this.mapper.toResponseDtoList(await this.repository.findAll());
+  async findAll(query: SeatingZoneQuery = {}): Promise<SeatingZoneResponseDto[]> {
+    if (query.venueId !== undefined) {
+      await this.venuesService.findOne(query.venueId);
+    }
+    const active = query.all ? undefined : (query.active ?? true);
+    return this.mapper.toResponseDtoList(
+      await this.repository.findAll({ venueId: query.venueId, active }),
+    );
+  }
+
+  async findByVenue(venueId: number, query: SeatingZoneQuery = {}): Promise<SeatingZoneResponseDto[]> {
+    await this.venuesService.findOne(venueId);
+    const active = query.all ? undefined : (query.active ?? true);
+    return this.mapper.toResponseDtoList(
+      await this.repository.findAll({ venueId, active }),
+    );
   }
 
   async findOne(id: number): Promise<SeatingZoneResponseDto> {
@@ -49,12 +72,36 @@ export class SeatingZonesService {
     dto: UpdateSeatingZoneDto,
   ): Promise<SeatingZoneResponseDto> {
     const entity = await this.getOrFail(id);
+    if (dto.venueId !== entity.venueId) {
+      await this.venuesService.findOne(dto.venueId);
+    }
     const saved = await this.save(this.mapper.replaceEntity(entity, dto));
     return this.mapper.toResponseDto(saved);
   }
 
+  async activate(id: number): Promise<SeatingZoneResponseDto> {
+    const entity = await this.getOrFail(id);
+    if (entity.active) return this.mapper.toResponseDto(entity);
+    entity.active = true;
+    return this.mapper.toResponseDto(await this.save(entity));
+  }
+
+  async deactivate(id: number): Promise<SeatingZoneResponseDto> {
+    const entity = await this.getOrFail(id);
+    if (!entity.active) return this.mapper.toResponseDto(entity);
+    entity.active = false;
+    return this.mapper.toResponseDto(await this.save(entity));
+  }
+
   async remove(id: number): Promise<void> {
     const entity = await this.getOrFail(id);
+    const tickets = await this.repository.countTickets(id);
+    if (tickets > 0) {
+      throw new ApplicationException(
+        ErrorCase.INVALID_STATE,
+        `No se puede eliminar la localidad ${id} porque tiene boletos asociados`,
+      );
+    }
     try {
       await this.repository.remove(entity);
     } catch (error) {

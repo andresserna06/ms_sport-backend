@@ -4,4 +4,5 @@ export class SeatingZoneResponseDto {
   name!: string;
   capacity!: number | null;
   price!: number;
+  active!: boolean;
 }

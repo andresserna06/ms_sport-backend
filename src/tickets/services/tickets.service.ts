@@ -87,6 +87,12 @@ export class TicketsService {
     const seatingZone = await this.seatingZonesService.findOne(
       dto.seatingZoneId,
     );
+    if (!seatingZone.active) {
+      throw new ApplicationException(
+        ErrorCase.INVALID_STATE,
+        `La localidad ${dto.seatingZoneId} está inactiva`,
+      );
+    }
     if (match.venueId === null || match.venueId !== seatingZone.venueId) {
       throw new ApplicationException(
         ErrorCase.INVALID_STATE,
