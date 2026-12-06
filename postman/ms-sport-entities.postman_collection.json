@@ -2815,10 +2815,10 @@
                 "payment-methods"
               ]
             },
-            "description": "",
+            "description": "type cerrado: CARD o PSE. Unico, no editable.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Tarjeta de cr?dito\",\n  \"active\": true\n}",
+              "raw": "{\n  \"type\": \"CARD\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2847,10 +2847,10 @@
                 "{{paymentMethodId}}"
               ]
             },
-            "description": "",
+            "description": "El tipo no se puede editar; devuelve 400.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Tarjeta de cr?dito\",\n  \"active\": true\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2888,12 +2888,38 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/fan-payment-methods",
+              "raw": "{{baseUrl}}/fan-payment-methods?fanId={{fanId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "fan-payment-methods"
+              ],
+              "query": [
+                {
+                  "key": "fanId",
+                  "value": "{{fanId}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lista todos. Activa fanId para filtrar por aficionado."
+          }
+        },
+        {
+          "name": "findByFan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fans/{{fanId}}/payment-methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fans",
+                "{{fanId}}",
+                "payment-methods"
               ]
             },
             "description": ""
@@ -2936,10 +2962,10 @@
                 "fan-payment-methods"
               ]
             },
-            "description": "",
+            "description": "CARD: reference = 4 digitos. PSE: reference = nombre del banco.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fanId\": 1,\n  \"paymentMethodId\": 1,\n  \"alias\": \"Mi tarjeta\"\n}",
+              "raw": "{\n  \"fanId\": {{fanId}},\n  \"paymentMethodId\": {{paymentMethodId}},\n  \"alias\": \"Visa personal\",\n  \"reference\": \"1234\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2971,13 +2997,32 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fanId\": 1,\n  \"paymentMethodId\": 1,\n  \"alias\": \"Mi tarjeta principal\"\n}",
+              "raw": "{\n  \"fanId\": {{fanId}},\n  \"paymentMethodId\": {{paymentMethodId}},\n  \"alias\": \"Mi tarjeta principal\",\n  \"reference\": \"1234\",\n  \"active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          }
+        },
+        {
+          "name": "deactivate",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fan-payment-methods/{{fanPaymentMethodId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fan-payment-methods",
+                "{{fanPaymentMethodId}}",
+                "deactivate"
+              ]
+            },
+            "description": ""
           }
         },
         {

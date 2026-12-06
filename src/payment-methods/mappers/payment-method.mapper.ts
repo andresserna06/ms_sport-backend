@@ -4,31 +4,26 @@ import { PaymentMethodResponseDto } from '../dtos/payment-method-response.dto';
 import { UpdatePaymentMethodDto } from '../dtos/update-payment-method.dto';
 import { PaymentMethod } from '../entities/payment-method.entity';
 
-// Strings arrive already trimmed: the DTO does it (class-transformer).
 @Injectable()
 export class PaymentMethodMapper {
   toEntity(dto: CreatePaymentMethodDto): PaymentMethod {
     const entity = new PaymentMethod();
-    entity.name = dto.name;
-    entity.active = dto.active ?? true;
+    entity.type = dto.type;
     return entity;
   }
 
-  // PUT replaces every editable field.
+  // type cannot be edited once created.
   replaceEntity(
     entity: PaymentMethod,
-    dto: UpdatePaymentMethodDto,
+    _dto: UpdatePaymentMethodDto,
   ): PaymentMethod {
-    entity.name = dto.name;
-    entity.active = dto.active ?? entity.active;
     return entity;
   }
 
   toResponseDto(entity: PaymentMethod): PaymentMethodResponseDto {
     return {
       id: entity.id,
-      name: entity.name,
-      active: entity.active,
+      type: entity.type,
     };
   }
 

@@ -2,5 +2,7 @@ export class FanPaymentMethodResponseDto {
   id!: number;
   fanId!: number;
   paymentMethodId!: number;
-  alias!: string | null;
+  alias!: string;
+  reference!: string;
+  active!: boolean;
 }

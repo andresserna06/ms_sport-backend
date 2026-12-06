@@ -16,8 +16,8 @@ import {
 } from '../repositories/payment-method.repository';
 
 const MESSAGES: PersistenceMessages = {
-  singular: 'el mÃ©todo de pago',
-  duplicate: 'Ya existe un mÃ©todo de pago con ese nombre',
+  singular: 'el método de pago',
+  duplicate: 'Ya existe un método de pago con ese tipo',
   references: {},
 };
 
@@ -44,11 +44,13 @@ export class PaymentMethodsService {
 
   async update(
     id: number,
-    dto: UpdatePaymentMethodDto,
+    _dto: UpdatePaymentMethodDto,
   ): Promise<PaymentMethodResponseDto> {
-    const entity = await this.getOrFail(id);
-    const saved = await this.save(this.mapper.replaceEntity(entity, dto));
-    return this.mapper.toResponseDto(saved);
+    await this.getOrFail(id);
+    throw new ApplicationException(
+      ErrorCase.INVALID_OPERATION,
+      'El tipo de método de pago no se puede editar',
+    );
   }
 
   async remove(id: number): Promise<void> {
@@ -65,7 +67,7 @@ export class PaymentMethodsService {
     if (!entity) {
       throw new ApplicationException(
         ErrorCase.NOT_FOUND,
-        `No existe el mÃ©todo de pago con id ${id}`,
+        `No existe el método de pago con id ${id}`,
       );
     }
     return entity;
