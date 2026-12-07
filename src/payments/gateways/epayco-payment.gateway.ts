@@ -1,6 +1,5 @@
-import { Logger } from '@nestjs/common';
+﻿import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Injectable } from '@nestjs/common';
 import { PaymentGateway } from '../ports/payment-gateway.port';
 import {
   InitiatePaymentInput,
@@ -34,6 +33,7 @@ export class EpaycoPaymentGateway implements PaymentGateway {
     if (!publicBaseUrl) {
       this.logger.warn('PUBLIC_BASE_URL is missing; ePayco confirmation webhook URL will be empty');
     }
+    this.logger.log(`ePayco initiatePayment ticketId=${input.ticketId} reference=${reference} amount=${amount} currency=${input.currency} test=${test} hasKey=${Boolean(key)} confirmationUrlPresent=${Boolean(confirmationUrl)} responseUrlPresent=${Boolean(responseUrl)}`);
 
     return {
       gateway: 'EPAYCO',
