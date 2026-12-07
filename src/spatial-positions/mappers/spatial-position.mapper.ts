@@ -2,18 +2,28 @@ import { Injectable } from '@nestjs/common';
 import { CreateSpatialPositionDto } from '../dtos/create-spatial-position.dto';
 import { SpatialPositionResponseDto } from '../dtos/spatial-position-response.dto';
 import { UpdateSpatialPositionDto } from '../dtos/update-spatial-position.dto';
-import { SpatialPosition } from '../entities/spatial-position.entity';
+import {
+  SpatialPosition,
+  SpatialTargetType,
+} from '../entities/spatial-position.entity';
 
-// Strings arrive already trimmed: the DTO does it (class-transformer).
 @Injectable()
 export class SpatialPositionMapper {
-  toEntity(dto: CreateSpatialPositionDto): SpatialPosition {
+  toEntity(
+    dto: CreateSpatialPositionDto,
+    resolvedMatchId?: number,
+  ): SpatialPosition {
     const entity = new SpatialPosition();
-    entity.ballId = dto.ballId;
-    entity.playerId = dto.playerId;
+    const targetType =
+      dto.playerId != null ? SpatialTargetType.PLAYER : SpatialTargetType.BALL;
+
+    entity.matchId = resolvedMatchId ?? dto.matchId ?? 0;
+    entity.targetType = targetType;
+    entity.ballId = dto.ballId ?? null;
+    entity.playerId = dto.playerId ?? null;
     entity.x = dto.x;
     entity.y = dto.y;
-    entity.recordedAt = new Date(dto.recordedAt);
+    entity.recordedAt = dto.recordedAt ? new Date(dto.recordedAt) : new Date();
     return entity;
   }
 
@@ -21,20 +31,26 @@ export class SpatialPositionMapper {
   replaceEntity(
     entity: SpatialPosition,
     dto: UpdateSpatialPositionDto,
+    resolvedMatchId?: number,
   ): SpatialPosition {
-    entity.ballId = dto.ballId;
-    entity.playerId = dto.playerId;
+    entity.matchId = resolvedMatchId ?? dto.matchId ?? entity.matchId;
+    entity.targetType =
+      dto.playerId != null ? SpatialTargetType.PLAYER : SpatialTargetType.BALL;
+    entity.ballId = dto.ballId ?? null;
+    entity.playerId = dto.playerId ?? null;
     entity.x = dto.x;
     entity.y = dto.y;
-    entity.recordedAt = new Date(dto.recordedAt);
+    entity.recordedAt = dto.recordedAt ? new Date(dto.recordedAt) : new Date();
     return entity;
   }
 
   toResponseDto(entity: SpatialPosition): SpatialPositionResponseDto {
     return {
       id: entity.id,
-      ballId: entity.ballId,
-      playerId: entity.playerId,
+      matchId: entity.matchId,
+      targetType: entity.targetType,
+      ballId: entity.ballId ?? null,
+      playerId: entity.playerId ?? null,
       x: entity.x,
       y: entity.y,
       recordedAt: entity.recordedAt.toISOString(),
