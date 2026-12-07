@@ -1961,6 +1961,46 @@
           }
         },
         {
+          "name": "enableTicketSales",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matches/{{matchId}}/ticket-sales/enable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matches",
+                "{{matchId}}",
+                "ticket-sales",
+                "enable"
+              ]
+            },
+            "description": "Enables ticket sales for match. Requires venue assigned."
+          }
+        },
+        {
+          "name": "disableTicketSales",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matches/{{matchId}}/ticket-sales/disable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matches",
+                "{{matchId}}",
+                "ticket-sales",
+                "disable"
+              ]
+            },
+            "description": "Disables ticket sales for match."
+          }
+        },
+        {
           "name": "delete",
           "request": {
             "method": "DELETE",
@@ -3148,6 +3188,44 @@
                 "tickets"
               ]
             },
+            "description": "Supports optional filters: fanId, matchId"
+          }
+        },
+        {
+          "name": "findByFan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fans/{{fanId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fans",
+                "{{fanId}}",
+                "tickets"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "findByMatch",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/matches/{{matchId}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "matches",
+                "{{matchId}}",
+                "tickets"
+              ]
+            },
             "description": ""
           }
         },
@@ -3170,7 +3248,7 @@
           }
         },
         {
-          "name": "create",
+          "name": "create (purchase)",
           "request": {
             "method": "POST",
             "header": [
@@ -3188,10 +3266,10 @@
                 "tickets"
               ]
             },
-            "description": "La localidad debe pertenecer al escenario del partido",
+            "description": "Creates PENDING ticket, validates sale/capacity/payment method (CARD only), returns payment initiation. Price is calculated by server.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fanId\": 1,\n  \"matchId\": 1,\n  \"seatingZoneId\": 1,\n  \"price\": 50000\n}",
+              "raw": "{\n  \"fanId\": 1,\n  \"matchId\": 1,\n  \"seatingZoneId\": 1,\n  \"fanPaymentMethodId\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3201,39 +3279,7 @@
           }
         },
         {
-          "name": "update",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "tickets",
-                "{{ticketId}}"
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fanId\": 1,\n  \"matchId\": 1,\n  \"seatingZoneId\": 1,\n  \"price\": 55000\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "delete",
+          "name": "delete (blocked for PAID/PENDING)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -3247,7 +3293,78 @@
                 "{{ticketId}}"
               ]
             },
-            "description": ""
+            "description": "Returns 409 when ticket is PAID or PENDING"
+          }
+        }
+      ]
+    },
+    {
+      "name": "payments",
+      "item": [
+        {
+          "name": "fake confirm (dev)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/fake/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "fake",
+                "confirm"
+              ]
+            },
+            "description": "Simulates gateway confirmation when PAYMENT_GATEWAY_PROVIDER=fake. Use reference returned by POST /tickets.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reference\": \"{{paymentReference}}\",\n  \"status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "epayco webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payments/webhooks/epayco",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "webhooks",
+                "epayco"
+              ]
+            },
+            "description": "ePayco confirmation webhook (public). Unknown reference returns 200 ACK ignored.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"x_ref_payco\": \"{{paymentReference}}\",\n  \"x_transaction_id\": \"12345\",\n  \"x_transaction_state\": \"Aceptada\",\n  \"x_response\": \"Aceptada\",\n  \"x_amount\": \"50000\",\n  \"x_currency_code\": \"COP\",\n  \"x_signature\": \"<signature>\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]

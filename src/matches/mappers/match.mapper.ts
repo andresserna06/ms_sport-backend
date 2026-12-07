@@ -25,8 +25,22 @@ export class MatchMapper {
     if (dto.scheduledAt !== undefined) entity.scheduledAt = new Date(dto.scheduledAt);
     if (dto.homeTeamId !== undefined) entity.homeTeamId = dto.homeTeamId;
     if (dto.awayTeamId !== undefined) entity.awayTeamId = dto.awayTeamId;
-    if (dto.venueId !== undefined) entity.venueId = dto.venueId;
-    if (dto.ticketSalesEnabled !== undefined) entity.ticketSalesEnabled = dto.ticketSalesEnabled;
+
+    const hadVenue = entity.venueId !== null && entity.venueId !== undefined;
+    if (dto.venueId !== undefined) {
+      entity.venueId = dto.venueId ?? null;
+    }
+
+    if (dto.ticketSalesEnabled !== undefined) {
+      entity.ticketSalesEnabled = dto.ticketSalesEnabled;
+    } else if (dto.venueId !== undefined) {
+      if (dto.venueId === null) {
+        entity.ticketSalesEnabled = false;
+      } else if (!hadVenue) {
+        entity.ticketSalesEnabled = true;
+      }
+    }
+
     return entity;
   }
 

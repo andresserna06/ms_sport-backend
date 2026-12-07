@@ -1,16 +1,22 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TicketsModule } from '../tickets/tickets.module';
+import { EpaycoWebhookController } from './controllers/epayco-webhook.controller';
+import { FakePaymentController } from './controllers/fake-payment.controller';
 import { EpaycoPaymentGateway } from './gateways/epayco-payment.gateway';
 import { EpaycoSignatureService } from './gateways/epayco-signature.service';
 import { FakePaymentGateway } from './gateways/fake-payment.gateway';
 import { PAYMENT_GATEWAY } from './ports/payment-gateway.port';
+import { PaymentWebhookService } from './services/payment-webhook.service';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [ConfigModule, forwardRef(() => TicketsModule)],
+  controllers: [EpaycoWebhookController, FakePaymentController],
   providers: [
     EpaycoSignatureService,
     EpaycoPaymentGateway,
     FakePaymentGateway,
+    PaymentWebhookService,
     {
       provide: PAYMENT_GATEWAY,
       useFactory: (
@@ -21,6 +27,6 @@ import { PAYMENT_GATEWAY } from './ports/payment-gateway.port';
       inject: [ConfigService, EpaycoPaymentGateway, FakePaymentGateway],
     },
   ],
-  exports: [PAYMENT_GATEWAY],
+  exports: [PAYMENT_GATEWAY, PaymentWebhookService],
 })
 export class PaymentsModule {}

@@ -1,4 +1,4 @@
-import { IsBoolean, IsDateString, IsInt, IsOptional, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsInt, IsOptional, Min, ValidateIf } from 'class-validator';
 
 export class UpdateMatchDto {
   @IsOptional()
@@ -21,9 +21,10 @@ export class UpdateMatchDto {
   awayTeamId?: number;
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(1)
-  venueId?: number;
+  venueId?: number | null;
 
   @IsOptional()
   @IsBoolean({ message: 'El campo venta de entradas habilitada debe ser true o false' })

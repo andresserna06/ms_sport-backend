@@ -98,17 +98,39 @@ export class MatchesService {
     const awayTeamId =
       dto.awayTeamId !== undefined ? dto.awayTeamId : (match.awayTeamId ?? undefined);
     await this.validateTeamsForPhase(targetPhase, homeTeamId, awayTeamId);
-    await this.assertVenueUsable(
-      dto.venueId !== undefined ? dto.venueId : (match.venueId ?? undefined),
-      targetPhase.tournament!.id,
-    );
-    const effectiveVenueId = dto.venueId !== undefined ? dto.venueId : match.venueId ?? undefined;
-    const effectiveSalesEnabled = dto.ticketSalesEnabled ?? match.ticketSalesEnabled;
+
+    const effectiveVenueId = dto.venueId !== undefined ? (dto.venueId ?? undefined) : (match.venueId ?? undefined);
+    await this.assertVenueUsable(effectiveVenueId, targetPhase.tournament!.id);
+
+    let effectiveSalesEnabled = match.ticketSalesEnabled;
+    if (dto.ticketSalesEnabled !== undefined) {
+      effectiveSalesEnabled = dto.ticketSalesEnabled;
+    } else if (dto.venueId !== undefined) {
+      if (dto.venueId === null) {
+        effectiveSalesEnabled = false;
+      } else if (match.venueId === null) {
+        effectiveSalesEnabled = true;
+      }
+    }
     this.assertTicketSalesFlag(effectiveSalesEnabled, effectiveVenueId);
 
     if (dto.phaseId !== undefined) match.phase = targetPhase;
     const saved = await this.matchesRepository.save(this.matchMapper.mergeEntity(match, dto));
     return this.matchMapper.toResponseDto(saved);
+  }
+
+  async enableTicketSales(id: number): Promise<MatchResponseDto> {
+    const match = await this.getMatchOrFail(id);
+    const venueId = match.venueId ?? undefined;
+    this.assertTicketSalesFlag(true, venueId);
+    match.ticketSalesEnabled = true;
+    return this.matchMapper.toResponseDto(await this.matchesRepository.save(match));
+  }
+
+  async disableTicketSales(id: number): Promise<MatchResponseDto> {
+    const match = await this.getMatchOrFail(id);
+    match.ticketSalesEnabled = false;
+    return this.matchMapper.toResponseDto(await this.matchesRepository.save(match));
   }
 
   async remove(id: number): Promise<void> {

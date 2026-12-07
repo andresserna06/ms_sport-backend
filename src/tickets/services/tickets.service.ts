@@ -9,6 +9,7 @@ import { ErrorCase } from '../../exception/error-case.enum';
 import { FansService } from '../../fans/services/fans.service';
 import { FanPaymentMethodsService } from '../../fan-payment-methods/services/fan-payment-methods.service';
 import { MatchesService } from '../../matches/matches.service';
+import { PaymentMethodType } from '../../payment-methods/entities/payment-method-type.enum';
 import { PaymentMethodsService } from '../../payment-methods/services/payment-methods.service';
 import { SeatingZonesService } from '../../seating-zones/services/seating-zones.service';
 import { PAYMENT_GATEWAY, type PaymentGateway } from '../../payments/ports/payment-gateway.port';
@@ -31,7 +32,7 @@ const MESSAGES: PersistenceMessages = {
     FK_tickets_fan: 'el aficionado',
     FK_tickets_match: 'el partido',
     FK_tickets_seating_zone: 'la localidad',
-    FK_tickets_fan_payment_method: 'el mï¿½todo de pago del aficionado',
+    FK_tickets_fan_payment_method: 'el método de pago del aficionado',
   },
 };
 
@@ -52,12 +53,12 @@ export class TicketsService {
   async create(dto: CreateTicketDto): Promise<PurchaseTicketResponseDto> {
     const fan = await this.fansService.findOne(dto.fanId);
     if (!fan.active) {
-      throw new ApplicationException(ErrorCase.INVALID_STATE, `El aficionado ${dto.fanId} estï¿½ inactivo`);
+      throw new ApplicationException(ErrorCase.INVALID_STATE, `El aficionado ${dto.fanId} está inactivo`);
     }
 
     const match = await this.matchesService.findOne(dto.matchId);
     if (match.status !== 'SCHEDULED') {
-      throw new ApplicationException(ErrorCase.INVALID_STATE, `El partido ${dto.matchId} no estï¿½ disponible para la venta de entradas`);
+      throw new ApplicationException(ErrorCase.INVALID_STATE, `El partido ${dto.matchId} no está disponible para la venta de entradas`);
     }
     if (!match.ticketSalesEnabled) {
       throw new ApplicationException(ErrorCase.INVALID_STATE, `El partido ${dto.matchId} no tiene habilitada la venta de entradas`);
@@ -67,9 +68,8 @@ export class TicketsService {
     }
 
     const seatingZone = await this.seatingZonesService.findOne(dto.seatingZoneId);
-    const seatingZoneIsActive = (seatingZone as unknown as { active?: boolean }).active;
-    if (seatingZoneIsActive === false) {
-      throw new ApplicationException(ErrorCase.INVALID_STATE, `La localidad ${dto.seatingZoneId} estÃ¡ inactiva`);
+    if (!seatingZone.active) {
+      throw new ApplicationException(ErrorCase.INVALID_STATE, `La localidad ${dto.seatingZoneId} está inactiva`);
     }
     if (seatingZone.venueId !== match.venueId) {
       throw new ApplicationException(ErrorCase.INVALID_STATE, `La localidad ${dto.seatingZoneId} no pertenece al escenario del partido ${dto.matchId}`);
@@ -77,19 +77,17 @@ export class TicketsService {
 
     const fanPaymentMethod = await this.fanPaymentMethodsService.findOne(dto.fanPaymentMethodId);
     if (fanPaymentMethod.fanId !== dto.fanId) {
-      throw new ApplicationException(ErrorCase.INVALID_STATE, 'El mï¿½todo de pago no pertenece al aficionado que realiza la compra');
+      throw new ApplicationException(ErrorCase.INVALID_STATE, 'El método de pago no pertenece al aficionado que realiza la compra');
     }
-    const fanMethodActive = (fanPaymentMethod as { active?: boolean }).active;
-    if (fanMethodActive === false) {
-      throw new ApplicationException(ErrorCase.INVALID_STATE, `El mï¿½todo de pago del aficionado ${dto.fanPaymentMethodId} estï¿½ inactivo`);
+    if (!fanPaymentMethod.active) {
+      throw new ApplicationException(ErrorCase.INVALID_STATE, `El método de pago del aficionado ${dto.fanPaymentMethodId} está inactivo`);
     }
 
     const paymentMethod = await this.paymentMethodsService.findOne(fanPaymentMethod.paymentMethodId);
-    const supportedType = String((paymentMethod as { type?: string; name?: string }).type ?? (paymentMethod as { name?: string }).name ?? '').toUpperCase();
-    if (supportedType !== 'CARD') {
+    if (paymentMethod.type !== PaymentMethodType.CARD) {
       throw new ApplicationException(
         ErrorCase.INVALID_OPERATION,
-        `El mï¿½todo de pago ${supportedType || 'seleccionado'} no estï¿½ soportado para compra electrï¿½nica en este momento`,
+        `El método de pago ${paymentMethod.type} no está soportado para compra electrónica en este momento`,
       );
     }
 
@@ -115,7 +113,7 @@ export class TicketsService {
       description: `Ticket match ${saved.matchId} zone ${saved.seatingZoneId}`,
       fanId: saved.fanId,
       fanPaymentMethodId: dto.fanPaymentMethodId,
-      paymentMethodType: supportedType,
+      paymentMethodType: paymentMethod.type,
     });
 
     saved.paymentGateway = payment.gateway;

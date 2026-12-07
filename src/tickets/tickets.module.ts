@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { FansModule } from '../fans/fans.module';
@@ -25,7 +25,7 @@ import { TicketsService } from './services/tickets.service';
     SeatingZonesModule,
     FanPaymentMethodsModule,
     PaymentMethodsModule,
-    PaymentsModule,
+    forwardRef(() => PaymentsModule),
   ],
   controllers: [TicketsController, FanTicketsController, MatchTicketsController],
   providers: [
