@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { VenuesModule } from '../venues/venues.module';
 import { TournamentVenuesController } from './controllers/tournament-venues.controller';
 import { TournamentVenue } from './entities/tournament-venue.entity';
 import { TournamentVenueMapper } from './mappers/tournament-venue.mapper';
@@ -7,10 +8,8 @@ import { TOURNAMENT_VENUES_REPOSITORY } from './repositories/tournament-venue.re
 import { TournamentVenueTypeOrmRepository } from './repositories/tournament-venue.typeorm.repository';
 import { TournamentVenuesService } from './services/tournament-venues.service';
 
-// Basic CRUD created from the class diagram. The business rules of this entity
-// are added by whoever needs it.
 @Module({
-  imports: [TypeOrmModule.forFeature([TournamentVenue])],
+  imports: [TypeOrmModule.forFeature([TournamentVenue]), VenuesModule],
   controllers: [TournamentVenuesController],
   providers: [
     TournamentVenuesService,
