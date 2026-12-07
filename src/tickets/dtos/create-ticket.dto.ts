@@ -1,22 +1,19 @@
-import { IsInt, IsNumber, IsPositive, Min } from 'class-validator';
+import { IsInt, IsPositive } from 'class-validator';
 
 export class CreateTicketDto {
-  @IsInt({ message: 'El campo aficionado debe ser un nÃºmero entero' })
+  @IsInt({ message: 'El campo aficionado debe ser un número entero' })
   @IsPositive({ message: 'El campo aficionado debe ser un id positivo' })
   fanId!: number;
 
-  @IsInt({ message: 'El campo partido debe ser un nÃºmero entero' })
+  @IsInt({ message: 'El campo partido debe ser un número entero' })
   @IsPositive({ message: 'El campo partido debe ser un id positivo' })
   matchId!: number;
 
-  @IsInt({ message: 'El campo localidad debe ser un nÃºmero entero' })
+  @IsInt({ message: 'El campo localidad debe ser un número entero' })
   @IsPositive({ message: 'El campo localidad debe ser un id positivo' })
   seatingZoneId!: number;
 
-  @IsNumber(
-    { maxDecimalPlaces: 2 },
-    { message: 'El campo precio debe ser un nÃºmero con mÃ¡ximo 2 decimales' },
-  )
-  @Min(0, { message: 'El campo precio no puede ser negativo' })
-  price!: number;
+  @IsInt({ message: 'El campo método de pago del aficionado debe ser un número entero' })
+  @IsPositive({ message: 'El campo método de pago del aficionado debe ser un id positivo' })
+  fanPaymentMethodId!: number;
 }

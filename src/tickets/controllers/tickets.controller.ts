@@ -1,17 +1,8 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Post,
-  Put,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import { IdParam } from '../../common/decorators/id-param.decorator';
 import { idParamPipe } from '../../common/pipes/id-param.pipe';
 import { CreateTicketDto } from '../dtos/create-ticket.dto';
-import { UpdateTicketDto } from '../dtos/update-ticket.dto';
+import { FindTicketsQueryDto } from '../dtos/find-tickets-query.dto';
 import { TicketsService } from '../services/tickets.service';
 
 @Controller('tickets')
@@ -24,18 +15,13 @@ export class TicketsController {
   }
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findAll(@Query() query: FindTicketsQueryDto) {
+    return this.service.findAll(query);
   }
 
   @Get(':id')
   findOne(@IdParam(idParamPipe()) id: number) {
     return this.service.findOne(id);
-  }
-
-  @Put(':id')
-  update(@IdParam(idParamPipe()) id: number, @Body() dto: UpdateTicketDto) {
-    return this.service.update(id, dto);
   }
 
   @Delete(':id')

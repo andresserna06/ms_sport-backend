@@ -1,27 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { CreateTicketDto } from '../dtos/create-ticket.dto';
 import { TicketResponseDto } from '../dtos/ticket-response.dto';
-import { UpdateTicketDto } from '../dtos/update-ticket.dto';
 import { Ticket } from '../entities/ticket.entity';
+import { TicketStatus } from '../entities/ticket-status.enum';
 
-// Strings arrive already trimmed: the DTO does it (class-transformer).
 @Injectable()
 export class TicketMapper {
-  toEntity(dto: CreateTicketDto): Ticket {
+  toPendingEntity(dto: CreateTicketDto, price: number): Ticket {
     const entity = new Ticket();
     entity.fanId = dto.fanId;
     entity.matchId = dto.matchId;
     entity.seatingZoneId = dto.seatingZoneId;
-    entity.price = dto.price;
-    return entity;
-  }
-
-  // PUT replaces every editable field.
-  replaceEntity(entity: Ticket, dto: UpdateTicketDto): Ticket {
-    entity.fanId = dto.fanId;
-    entity.matchId = dto.matchId;
-    entity.seatingZoneId = dto.seatingZoneId;
-    entity.price = dto.price;
+    entity.fanPaymentMethodId = dto.fanPaymentMethodId;
+    entity.price = price;
+    entity.status = TicketStatus.PENDING;
+    entity.paymentGateway = null;
+    entity.paymentReference = null;
+    entity.paidAt = null;
+    entity.paymentResponseCode = null;
     return entity;
   }
 
@@ -31,7 +27,12 @@ export class TicketMapper {
       fanId: entity.fanId,
       matchId: entity.matchId,
       seatingZoneId: entity.seatingZoneId,
+      fanPaymentMethodId: entity.fanPaymentMethodId ?? null,
       price: entity.price,
+      status: entity.status,
+      paymentGateway: entity.paymentGateway ?? null,
+      paymentReference: entity.paymentReference ?? null,
+      paidAt: entity.paidAt ? entity.paidAt.toISOString() : null,
       purchasedAt: entity.purchasedAt.toISOString(),
     };
   }
