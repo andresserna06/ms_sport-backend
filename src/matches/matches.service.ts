@@ -1,4 +1,4 @@
-﻿import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ApplicationException } from '../exception/application.exception';
 import { ErrorCase } from '../exception/error-case.enum';
 import { MATCH_NOTIFIER, type MatchNotifier } from '../notifications/ports/match-notifier.port';
@@ -49,13 +49,14 @@ export class MatchesService {
     this.assertScheduledAtAfterTournamentStart(phase, dto.scheduledAt);
     await this.validateTeamsForPhase(phase, dto.homeTeamId, dto.awayTeamId);
     await this.assertVenueUsable(dto.venueId, phase.tournament!.id);
+    this.assertTicketSalesFlag(dto.ticketSalesEnabled, dto.venueId);
     const saved = await this.matchesRepository.save(this.matchMapper.toEntity(dto, phase));
     const created = await this.findOne(saved.id);
     await this.notifyMatchCreated(created, phase.id, authorizationHeader);
     return created;
   }
 
-  async findAll(filters?: { tournamentId?: number; phaseId?: number }): Promise<MatchResponseDto[]> {
+  async findAll(filters?: { tournamentId?: number; phaseId?: number; salesEnabled?: boolean }): Promise<MatchResponseDto[]> {
     return this.matchMapper.toResponseDtoList(await this.matchesRepository.findAll(filters));
   }
 
@@ -101,6 +102,9 @@ export class MatchesService {
       dto.venueId !== undefined ? dto.venueId : (match.venueId ?? undefined),
       targetPhase.tournament!.id,
     );
+    const effectiveVenueId = dto.venueId !== undefined ? dto.venueId : match.venueId ?? undefined;
+    const effectiveSalesEnabled = dto.ticketSalesEnabled ?? match.ticketSalesEnabled;
+    this.assertTicketSalesFlag(effectiveSalesEnabled, effectiveVenueId);
 
     if (dto.phaseId !== undefined) match.phase = targetPhase;
     const saved = await this.matchesRepository.save(this.matchMapper.mergeEntity(match, dto));
@@ -121,7 +125,7 @@ export class MatchesService {
     if (hasBlockingDependencies) {
       throw new ApplicationException(
         ErrorCase.INVALID_STATE,
-        `No se puede eliminar el partido ${id} porque tiene información asociada que lo impide`,
+        `No se puede eliminar el partido ${id} porque tiene informaci?n asociada que lo impide`,
       );
     }
     await this.matchesRepository.remove(match);
@@ -204,7 +208,7 @@ export class MatchesService {
     }
     if (homeTeamId === undefined && awayTeamId === undefined) return;
     if (homeTeamId !== undefined && awayTeamId !== undefined && homeTeamId === awayTeamId) {
-      throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'Un equipo no puede competir contra sí mismo');
+      throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'Un equipo no puede competir contra s? mismo');
     }
     const tournamentId = phase.tournament!.id;
     for (const [label, teamId] of [['local', homeTeamId], ['visitante', awayTeamId]] as const) {
@@ -216,7 +220,7 @@ export class MatchesService {
   private async assertTeamCanParticipate(teamId: number, tournamentId: number, phase: Phase, label: 'local' | 'visitante'): Promise<void> {
     const team = await this.teamsService.findOneEntity(teamId);
     if (!team) throw new ApplicationException(ErrorCase.NOT_FOUND, `No existe un equipo con el id ${teamId}`);
-    if (!team.active) throw new ApplicationException(ErrorCase.INVALID_STATE, `El equipo ${label} ${teamId} está inactivo`);
+    if (!team.active) throw new ApplicationException(ErrorCase.INVALID_STATE, `El equipo ${label} ${teamId} est? inactivo`);
     await this.registrationsService.assertTeamRegisteredInTournament(teamId, tournamentId);
     if (phase.phaseType === 'GROUP') {
       await this.groupService.assertTeamBelongsToGroup(teamId, phase.id);
@@ -230,17 +234,25 @@ export class MatchesService {
     if (venueId === undefined) return;
     const venue = await this.venuesService.findOne(venueId);
     if (!venue.active) {
-      throw new ApplicationException(ErrorCase.INVALID_STATE, `El escenario ${venueId} está inactivo`);
+      throw new ApplicationException(ErrorCase.INVALID_STATE, `El escenario ${venueId} est? inactivo`);
     }
     const assigned = await this.tournamentVenuesService.isVenueAssignedToTournament(tournamentId, venueId);
     if (!assigned) {
       throw new ApplicationException(
         ErrorCase.INVALID_STATE,
-        `El escenario ${venueId} no está asociado al torneo ${tournamentId}`,
+        `El escenario ${venueId} no est? asociado al torneo ${tournamentId}`,
       );
     }
   }
 
+  private assertTicketSalesFlag(ticketSalesEnabled: boolean | undefined, venueId: number | undefined): void {
+    if (ticketSalesEnabled === true && venueId === undefined) {
+      throw new ApplicationException(
+        ErrorCase.INVALID_STATE,
+        'No se puede habilitar la venta de entradas sin un escenario asignado al partido',
+      );
+    }
+  }
 
   private assertTeamsAssigned(match: Match): void {
     if (match.homeTeamId === null || match.awayTeamId === null) {
@@ -285,7 +297,7 @@ export class MatchesService {
       });
     } catch (error) {
       this.logger.warn(
-        `No se pudo enviar la notificación de creación del partido #${match.id}: ${String(error)}`,
+        `No se pudo enviar la notificaci?n de creaci?n del partido #${match.id}: ${String(error)}`,
       );
     }
   }

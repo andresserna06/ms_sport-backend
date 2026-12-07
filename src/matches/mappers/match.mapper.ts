@@ -1,4 +1,4 @@
-﻿import { Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Phase } from '../../phases/base/entities/phase.entity';
 import { CreateMatchDto } from '../dto/create-match.dto';
 import { MatchResponseDto } from '../dto/match-response.dto';
@@ -11,6 +11,7 @@ export class MatchMapper {
     const entity = new Match();
     entity.scheduledAt = new Date(dto.scheduledAt);
     entity.status = MatchStatus.SCHEDULED;
+    entity.ticketSalesEnabled = dto.ticketSalesEnabled ?? dto.venueId !== undefined;
     entity.homeScore = null;
     entity.awayScore = null;
     entity.homeTeamId = dto.homeTeamId ?? null;
@@ -25,6 +26,7 @@ export class MatchMapper {
     if (dto.homeTeamId !== undefined) entity.homeTeamId = dto.homeTeamId;
     if (dto.awayTeamId !== undefined) entity.awayTeamId = dto.awayTeamId;
     if (dto.venueId !== undefined) entity.venueId = dto.venueId;
+    if (dto.ticketSalesEnabled !== undefined) entity.ticketSalesEnabled = dto.ticketSalesEnabled;
     return entity;
   }
 
@@ -33,6 +35,7 @@ export class MatchMapper {
       id: entity.id,
       scheduledAt: entity.scheduledAt,
       status: entity.status,
+      ticketSalesEnabled: entity.ticketSalesEnabled,
       homeScore: entity.homeScore,
       awayScore: entity.awayScore,
       homeTeamId: entity.homeTeamId ?? null,

@@ -1,8 +1,8 @@
-﻿import { Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Match } from '../entities/match.entity';
-import { MatchRepository } from './matches.repository';
+import { MatchFilters, MatchRepository } from './matches.repository';
 
 @Injectable()
 export class MatchTypeOrmRepository implements MatchRepository {
@@ -18,7 +18,7 @@ export class MatchTypeOrmRepository implements MatchRepository {
     });
   }
 
-  findAll(filters?: { tournamentId?: number; phaseId?: number }): Promise<Match[]> {
+  findAll(filters?: MatchFilters): Promise<Match[]> {
     const qb = this.repository
       .createQueryBuilder('match')
       .leftJoinAndSelect('match.phase', 'phase')
@@ -26,6 +26,7 @@ export class MatchTypeOrmRepository implements MatchRepository {
       .orderBy('match.scheduledAt', 'ASC');
     if (filters?.phaseId !== undefined) qb.andWhere('phase.id = :phaseId', { phaseId: filters.phaseId });
     if (filters?.tournamentId !== undefined) qb.andWhere('tournament.id = :tournamentId', { tournamentId: filters.tournamentId });
+    if (filters?.salesEnabled !== undefined) qb.andWhere('match.ticketSalesEnabled = :salesEnabled', { salesEnabled: filters.salesEnabled });
     return qb.getMany();
   }
 

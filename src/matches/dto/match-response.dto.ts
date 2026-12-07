@@ -4,6 +4,7 @@ export class MatchResponseDto {
   id!: number;
   scheduledAt!: Date;
   status!: MatchStatus;
+  ticketSalesEnabled!: boolean;
   homeScore!: number | null;
   awayScore!: number | null;
   homeTeamId!: number | null;

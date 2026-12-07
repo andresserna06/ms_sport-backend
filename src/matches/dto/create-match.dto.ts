@@ -1,4 +1,4 @@
-﻿import { IsDateString, IsInt, IsOptional, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsInt, IsOptional, Min } from 'class-validator';
 
 export class CreateMatchDto {
   @IsDateString()
@@ -18,4 +18,8 @@ export class CreateMatchDto {
   @IsInt()
   @Min(1)
   venueId?: number;
+
+  @IsOptional()
+  @IsBoolean({ message: 'El campo venta de entradas habilitada debe ser true o false' })
+  ticketSalesEnabled?: boolean;
 }
