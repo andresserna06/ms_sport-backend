@@ -10,13 +10,17 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../common/transformers/decimal.transformer';
 import { Fan } from '../../fans/entities/fan.entity';
+import { FanPaymentMethod } from '../../fan-payment-methods/entities/fan-payment-method.entity';
 import { Match } from '../../matches/entities/match.entity';
 import { SeatingZone } from '../../seating-zones/entities/seating-zone.entity';
+import { TicketStatus } from './ticket-status.enum';
 
 @Entity('tickets')
 @Index('IDX_tickets_fan_id', ['fanId'])
 @Index('IDX_tickets_match_id', ['matchId'])
 @Index('IDX_tickets_seating_zone_id', ['seatingZoneId'])
+@Index('IDX_tickets_fan_payment_method_id', ['fanPaymentMethodId'])
+@Index('UQ_tickets_payment_reference', ['paymentReference'], { unique: true })
 export class Ticket {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -30,6 +34,9 @@ export class Ticket {
   @Column({ type: 'int', name: 'seating_zone_id' })
   seatingZoneId!: number;
 
+  @Column({ type: 'int', name: 'fan_payment_method_id', nullable: true })
+  fanPaymentMethodId!: number | null;
+
   @Column({
     type: 'decimal',
     precision: 10,
@@ -38,6 +45,21 @@ export class Ticket {
     transformer: decimalTransformer,
   })
   price!: number;
+
+  @Column({ type: 'enum', enum: TicketStatus, default: TicketStatus.PENDING })
+  status!: TicketStatus;
+
+  @Column({ type: 'varchar', length: 30, name: 'payment_gateway', nullable: true })
+  paymentGateway!: string | null;
+
+  @Column({ type: 'varchar', length: 100, name: 'payment_reference', nullable: true })
+  paymentReference!: string | null;
+
+  @Column({ type: 'datetime', name: 'paid_at', nullable: true })
+  paidAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 50, name: 'payment_response_code', nullable: true })
+  paymentResponseCode!: string | null;
 
   @CreateDateColumn({ name: 'purchased_at' })
   purchasedAt!: Date;
@@ -71,4 +93,15 @@ export class Ticket {
     foreignKeyConstraintName: 'FK_tickets_seating_zone',
   })
   seatingZone!: Relation<SeatingZone>;
+
+  @ManyToOne(() => FanPaymentMethod, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+    onUpdate: 'RESTRICT',
+  })
+  @JoinColumn({
+    name: 'fan_payment_method_id',
+    foreignKeyConstraintName: 'FK_tickets_fan_payment_method',
+  })
+  fanPaymentMethod?: Relation<FanPaymentMethod | null>;
 }

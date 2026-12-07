@@ -44,6 +44,9 @@ export class Match {
   @Column({ type: 'enum', enum: MatchStatus, default: MatchStatus.SCHEDULED })
   status!: MatchStatus;
 
+  @Column({ type: 'boolean', name: 'ticket_sales_enabled', default: false })
+  ticketSalesEnabled!: boolean;
+
   @Column({ type: 'int', name: 'home_score', nullable: true })
   homeScore!: number | null;
 
