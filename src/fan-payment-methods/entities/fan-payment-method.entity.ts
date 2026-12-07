@@ -13,7 +13,7 @@ import { PaymentMethod } from '../../payment-methods/entities/payment-method.ent
 import { Bet } from '../../bets/entities/bet.entity';
 
 @Entity('fan_payment_methods')
-@Index('UQ_fan_payment_methods_fan_method', ['fanId', 'paymentMethodId'], {
+@Index('UQ_fan_payment_methods_fan_method_reference', ['fanId', 'paymentMethodId', 'reference'], {
   unique: true,
 })
 @Index('IDX_fan_payment_methods_payment_method_id', ['paymentMethodId'])
@@ -27,8 +27,14 @@ export class FanPaymentMethod {
   @Column({ type: 'int', name: 'payment_method_id' })
   paymentMethodId!: number;
 
-  @Column({ type: 'varchar', length: 100, name: 'alias', nullable: true })
-  alias!: string | null;
+  @Column({ type: 'varchar', length: 100, name: 'alias' })
+  alias!: string;
+
+  @Column({ type: 'varchar', length: 120, name: 'reference' })
+  reference!: string;
+
+  @Column({ type: 'boolean', default: true })
+  active!: boolean;
 
   @ManyToOne(() => Fan, (fan) => fan.fanPaymentMethods, {
     nullable: false,

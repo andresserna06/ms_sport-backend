@@ -5,8 +5,10 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { IdParam } from '../../common/decorators/id-param.decorator';
 import { idParamPipe } from '../../common/pipes/id-param.pipe';
@@ -24,8 +26,9 @@ export class FanPaymentMethodsController {
   }
 
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findAll(@Query('fanId') fanId?: string) {
+    const parsedFanId = fanId !== undefined ? Number(fanId) : undefined;
+    return this.service.findAll(parsedFanId);
   }
 
   @Get(':id')
@@ -39,6 +42,11 @@ export class FanPaymentMethodsController {
     @Body() dto: UpdateFanPaymentMethodDto,
   ) {
     return this.service.update(id, dto);
+  }
+
+  @Patch(':id/deactivate')
+  deactivate(@IdParam(idParamPipe()) id: number) {
+    return this.service.deactivate(id);
   }
 
   @Delete(':id')

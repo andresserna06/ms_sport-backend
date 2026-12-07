@@ -1,92 +1,86 @@
-# HU-GC-10 ‚Äì Gestionar m√©todos de pago
+# HU-GC-10 ñ Gestionar mÈtodos de pago
 
 ## Historia
-**Historia de usuario:** Como aficionado, quiero gestionar mis m√©todos de pago, para disponer de diferentes opciones al momento de realizar operaciones dentro de la plataforma.
+**Historia de usuario:** Como aficionado, quiero gestionar mis mÈtodos de pago, para disponer de diferentes opciones al momento de realizar operaciones dentro de la plataforma.
 
-**Criterios de aceptaci√≥n:**
+**Criterios de aceptaciÛn:**
 - El aficionado debe estar previamente registrado en el sistema.
-- El sistema debe permitir registrar uno o varios m√©todos de pago para un aficionado.
-- Cada m√©todo de pago debe quedar asociado con el aficionado correspondiente.
-- El sistema debe permitir consultar los m√©todos de pago registrados por el aficionado.
-- Se debe permitir actualizar la informaci√≥n de un m√©todo de pago cuando corresponda.
-- Se debe permitir eliminar o desactivar un m√©todo de pago cuando no existan restricciones que lo impidan.
-- El sistema debe validar los datos obligatorios seg√∫n el tipo de m√©todo de pago registrado.
-- No se debe permitir utilizar un m√©todo de pago que no pertenezca al aficionado.
-- La eliminaci√≥n de un m√©todo de pago no debe eliminar las operaciones realizadas previamente con dicho m√©todo.
+- El sistema debe permitir registrar uno o varios mÈtodos de pago para un aficionado.
+- Cada mÈtodo de pago debe quedar asociado con el aficionado correspondiente.
+- El sistema debe permitir consultar los mÈtodos de pago registrados por el aficionado.
+- Se debe permitir actualizar la informaciÛn de un mÈtodo de pago cuando corresponda.
+- Se debe permitir eliminar o desactivar un mÈtodo de pago cuando no existan restricciones que lo impidan.
+- El sistema debe validar los datos obligatorios seg˙n el tipo de mÈtodo de pago registrado.
+- No se debe permitir utilizar un mÈtodo de pago que no pertenezca al aficionado.
+- La eliminaciÛn de un mÈtodo de pago no debe eliminar las operaciones realizadas previamente con dicho mÈtodo.
 - Los cambios realizados deben quedar almacenados correctamente.
 
 ## Dependencias
-- Historias/m√≥dulos previos: `fans` (existe), `payment-methods` cat√°logo (existe), `fan-payment-methods` CRUD base (existe), `bets` (existe y referencia `fan_payment_method` con FK RESTRICT).
-- Estado actual del c√≥digo (revisado): ya existen `PaymentMethod` (`name`, `active`) y `FanPaymentMethod` (`fanId`, `paymentMethodId`, `alias` nullable, UNIQUE fanId+paymentMethodId). `BetsService` ya valida que el m√©todo pertenezca al aficionado que apuesta.
-- Archivos compartidos a tocar al implementar (avisar al grupo): `src/migrations/*` (nueva migraci√≥n), `src/fan-payment-methods/*` (entity, dtos, mapper, service, controller, repository, module), posible `src/fans/*` o `src/fan-payment-methods/*` para endpoint por fan, posible ajuste menor en `src/payment-methods/*` solo si se redefine el cat√°logo. No tocar `app.module.ts` si no es necesario.
+- MÛdulos previos: `fans`, `payment-methods` (cat·logo), `fan-payment-methods`, `bets` (referencia `fan_payment_method` con FK RESTRICT).
+- Estado actual: `PaymentMethod` tiene `type` enum cerrado (`CARD`,`PSE`), ˙nico y no editable; no tiene `name` ni `active`. `FanPaymentMethod` tiene `fanId`, `paymentMethodId`, `alias` (nombre personal), `reference` (obligatoria, no sensible), `active`.
+- Archivos compartidos a tocar al implementar (avisar): `src/migrations/*`, `src/payment-methods/*`, `src/fan-payment-methods/*`. No tocar `fans` ni `app.module.ts`.
 
 ## Modelo
-- `PaymentMethod` (`payment_methods`, existente): id, name, active. Se mantiene como cat√°logo. Propuesta: tipos/nombres soportados `CARD` y `PSE` (normalizados).
-- `FanPaymentMethod` (`fan_payment_methods`, existente): id, fanId, paymentMethodId, alias, m√°s relaci√≥n a Fan/PaymentMethod/Bet.
-  - **Cambios propuestos (migraci√≥n):**
-    - `reference` VARCHAR(120) NOT NULL: referencia no sensible (token/identificador enmascarado; nunca PAN/CVV).
-    - `active` BOOLEAN NOT NULL DEFAULT true: permite desactivar.
-    - (opcional seg√∫n decisi√≥n) `type` ENUM(`CARD`,`PSE`) o usar el tipo del `PaymentMethod` cat√°logo.
-  - Restricciones: UNIQUE existente (`fanId`,`paymentMethodId`) se mantiene salvo decisi√≥n de permitir varios del mismo tipo con distinta referencia; FK `fan_id` y `payment_method_id` RESTRICT.
-- No almacenar datos sensibles de tarjeta (PAN completo, CVV, fecha de expiraci√≥n completa).
+- `PaymentMethod` (`payment_methods`): `id`, `type` enum(`CARD`,`PSE`) NOT NULL UNIQUE. Cat·logo cerrado; no editable.
+- `FanPaymentMethod` (`fan_payment_methods`): `id`, `fanId`, `paymentMethodId`, `alias` (texto, nombre personal, obligatorio), `reference` (varchar, obligatorio, no sensible), `active` boolean default true.
+- Restricciones: UNIQUE(`fan_id`,`payment_method_id`,`reference`); FK `fan_id` y `payment_method_id` RESTRICT.
+- No almacenar datos sensibles (PAN completo, CVV, expiraciÛn). La ìetiqueta bonitaî la maneja el frontend; `alias` es el nombre personal del aficionado.
 
 ## Endpoints
-| M√©todo | Ruta | Body/Query | √âxito | Errores |
+| MÈtodo | Ruta | Body/Query | …xito | Errores |
 |---|---|---|---|---|
-| POST | `/fan-payment-methods` | `{ fanId, paymentMethodId, alias, reference }` | 201 `FanPaymentMethodResponseDto` | 400 validaci√≥n/INVALID_OPERATION (datos obligatorios por tipo), 404 fan o m√©todo no existe, 409 ALREADY_EXISTS duplicado, 409 INVALID_STATE fan o m√©todo inactivo |
-| GET | `/fan-payment-methods` | `?fanId=<id>` (filtro) | 200 lista | 400 id inv√°lido |
-| GET | `/fans/:fanId/payment-methods` | - | 200 lista del aficionado | 400, 404 fan |
+| POST | `/payment-methods` | `{ type }` | 201 `PaymentMethodResponseDto` | 400 tipo inv·lido, 409 ALREADY_EXISTS |
+| GET | `/payment-methods` | - | 200 lista | - |
+| GET | `/payment-methods/:id` | - | 200 dto | 400, 404 |
+| PUT | `/payment-methods/:id` | `{}` | 400 (type no editable) | 400 INVALID_OPERATION, 404 |
+| DELETE | `/payment-methods/:id` | - | 204 | 400, 404, 409 INVALID_STATE si est· en uso |
+| POST | `/fan-payment-methods` | `{ fanId, paymentMethodId, alias, reference }` | 201 dto | 400 validaciÛn/tipo, 404, 409 duplicado, 409 fan inactivo |
+| GET | `/fan-payment-methods` | `?fanId=` | 200 lista | 400 |
+| GET | `/fans/:fanId/payment-methods` | - | 200 lista del aficionado | 400, 404 |
 | GET | `/fan-payment-methods/:id` | - | 200 dto | 400, 404 |
-| PUT | `/fan-payment-methods/:id` | `{ fanId, paymentMethodId, alias, reference, active? }` | 200 dto | 400/404/409 mismos; no permitir uso/reasignaci√≥n inconsistente |
+| PUT | `/fan-payment-methods/:id` | `{ fanId, paymentMethodId, alias, reference, active? }` | 200 dto | 400/404/409 |
 | PATCH | `/fan-payment-methods/:id/deactivate` | - | 200 dto (`active=false`) | 400, 404 |
-| DELETE | `/fan-payment-methods/:id` | - | 204 | 400, 404, 409 INVALID_STATE si tiene apuestas u operaciones asociadas (mensaje claro) |
-
-Notas: las rutas base coinciden con el mapa de `api-rest` (CRUD b√°sico). Se agrega `GET /fans/:fanId/payment-methods` y `PATCH /deactivate` para cumplir ‚Äúconsultar por aficionado‚Äù y ‚Äúdesactivar‚Äù.
+| DELETE | `/fan-payment-methods/:id` | - | 204 | 400, 404, 409 INVALID_STATE si tiene apuestas asociadas |
 
 ## Reglas de negocio
 | # | Regla | Criterio de origen | Error si se incumple |
 |---|---|---|---|
 | R1 | `fanId` debe existir. | Aficionado previamente registrado | 404 NOT_FOUND |
-| R2 | `paymentMethodId` debe existir. | M√©todo de pago v√°lido/registrable | 404 NOT_FOUND |
-| R3 | El m√©todo de pago del aficionado pertenece solo a ese aficionado; no se permite usar/asignar uno de otro aficionado. | Asociado al aficionado correspondiente / no usar m√©todo de otro aficionado | 409 INVALID_STATE (uso indebido) / 404 en recurso ajeno seg√∫n caso |
-| R4 | Datos obligatorios seg√∫n tipo: `alias` y `reference` requeridos, no vac√≠os (trim), longitud m√°xima definida. `CARD`: referencia no sensible/enmascarada. `PSE`: referencia/identificador no sensible. No aceptar PAN/CVV. | Validar datos obligatorios seg√∫n tipo | 400 (validaci√≥n DTO) o 400 INVALID_OPERATION |
-| R5 | No duplicar la asociaci√≥n para el mismo aficionado seg√∫n restricci√≥n definida (m√≠nimo UNIQUE fanId+paymentMethodId). | Registrar uno o varios sin duplicados inv√°lidos | 409 ALREADY_EXISTS |
-| R6 | Solo fan activo y m√©todo de pago activo pueden usarse en nuevas asociaciones. | Consistencia de estado | 409 INVALID_STATE |
-| R7 | Desactivar permitido. Eliminar/desactivar bloqueado cuando existan restricciones (apuestas asociadas). La eliminaci√≥n no borra operaciones previas; la FK RESTRICT lo garantiza. | Eliminar o desactivar cuando no existan restricciones / no eliminar operaciones previas | 409 INVALID_STATE con mensaje indicando la restricci√≥n |
-| R8 | Actualizaci√≥n solo de datos permitidos y manteniendo pertenencia al aficionado; cambios persistidos. | Actualizar informaci√≥n cuando corresponda / cambios almacenados | 400/404/409 seg√∫n caso |
+| R2 | `paymentMethodId` debe existir y su `type` es del cat·logo cerrado. | MÈtodo de pago v·lido | 404 NOT_FOUND |
+| R3 | El mÈtodo registrado pertenece al aficionado; no se usa mÈtodo de otro aficionado. | Asociado al aficionado / no usar de otro | 409 INVALID_STATE (uso indebido) |
+| R4 | ValidaciÛn por `type` (nunca por nombre): `CARD` => `reference` exactamente 4 dÌgitos; `PSE` => `reference` texto no vacÌo (nombre del banco). `alias` obligatorio. | Validar datos obligatorios seg˙n tipo | 400 INVALID_OPERATION |
+| R5 | No duplicar para mismo fan + mÈtodo + reference. | Sin duplicados inv·lidos | 409 ALREADY_EXISTS |
+| R6 | Fan activo para nuevas asociaciones. | Consistencia | 409 INVALID_STATE |
+| R7 | Desactivar permitido. Eliminar bloqueado si hay apuestas/restricciones; no borra operaciones previas (FK RESTRICT). | Eliminar/desactivar cuando no existan restricciones | 409 INVALID_STATE |
+| R8 | `PaymentMethod.type` es ˙nico y no editable. | Integridad cat·logo | 409/400 |
 
 ## Trazabilidad de criterios
-| Criterio de aceptaci√≥n (textual) | C√≥mo se cumple (endpoint / regla) |
+| Criterio de aceptaciÛn (textual) | CÛmo se cumple (endpoint / regla) |
 |---|---|
-| El aficionado debe estar previamente registrado en el sistema. | R1; POST/GET por fan validan existencia de fan (404). |
-| El sistema debe permitir registrar uno o varios m√©todos de pago para un aficionado. | POST `/fan-payment-methods` (R2,R4,R5,R6). |
-| Cada m√©todo de pago debe quedar asociado con el aficionado correspondiente. | Campo `fanId` en entidad/DTO/respuesta; R3. |
-| El sistema debe permitir consultar los m√©todos de pago registrados por el aficionado. | GET `/fans/:fanId/payment-methods` y GET `/fan-payment-methods?fanId=`. |
-| Se debe permitir actualizar la informaci√≥n de un m√©todo de pago cuando corresponda. | PUT `/fan-payment-methods/:id` (R4,R8). |
-| Se debe permitir eliminar o desactivar un m√©todo de pago cuando no existan restricciones que lo impidan. | DELETE `/fan-payment-methods/:id`, PATCH `/fan-payment-methods/:id/deactivate` (R7). |
-| El sistema debe validar los datos obligatorios seg√∫n el tipo de m√©todo de pago registrado. | R4; validaci√≥n DTO + service. |
-| No se debe permitir utilizar un m√©todo de pago que no pertenezca al aficionado. | R3; `BetsService` ya valida pertenencia; se mantiene/refuerza. |
-| La eliminaci√≥n de un m√©todo de pago no debe eliminar las operaciones realizadas previamente con dicho m√©todo. | R7; FK RESTRICT evita borrar en cascada; si hay apuestas se rechaza. |
-| Los cambios realizados deben quedar almacenados correctamente. | Persistencia TypeORM + respuestas DTO; pruebas/colecci√≥n. |
+| Aficionado previamente registrado | R1 |
+| Registrar uno o varios mÈtodos de pago para un aficionado | POST `/fan-payment-methods` (R2,R4,R5,R6) |
+| Cada mÈtodo asociado al aficionado correspondiente | `fanId` + R3 |
+| Consultar mÈtodos registrados por el aficionado | GET `/fans/:fanId/payment-methods`, GET `/fan-payment-methods?fanId=` |
+| Actualizar informaciÛn cuando corresponda | PUT `/fan-payment-methods/:id` |
+| Eliminar o desactivar cuando no existan restricciones | DELETE/PATCH deactivate (R7) |
+| Validar datos obligatorios seg˙n tipo | R4 (mapa por `type`) |
+| No utilizar mÈtodo que no pertenezca al aficionado | R3; `BetsService` valida pertenencia |
+| EliminaciÛn no elimina operaciones previas | R7 (FK RESTRICT) |
+| Cambios almacenados correctamente | Persistencia + DTO |
 
-## Casos l√≠mite
-- Fan inexistente o inactivo.
-- Payment method (cat√°logo) inexistente o inactivo.
-- `alias`/`reference` vac√≠os o solo espacios.
-- Tipo no soportado / datos no correspondientes al tipo.
-- Duplicado para el mismo aficionado.
-- Eliminar m√©todo con apuestas asociadas (409, apuestas intactas).
-- Desactivar m√©todo ya desactivado (idempotente 200).
-- Intento de apostar con m√©todo de otro fan (rechazado por bets/service).
-- Reasignaci√≥n de `fanId` en update (rechazar o restringir seg√∫n decisi√≥n).
+## Casos lÌmite
+- Fan inexistente/inactivo.
+- `paymentMethodId` inexistente o tipo no soportado.
+- CARD reference no numÈrica o distinta de 4 dÌgitos.
+- PSE reference vacÌa.
+- Duplicado mismo fan+mÈtodo+reference.
+- Eliminar con apuesta asociada (409).
+- Desactivar idempotente.
+- Update de cat·logo rechazado (type no editable).
 
 ## Frontend
-- Sin pantalla (solo backend/Postman). GE-04 usa el contexto de compra; el pago real ePayco no se implementa en GC-10.
+- Sin pantalla (solo backend/Postman).
 
 ## Preguntas abiertas
-- [PENDIENTE] Confirmar modelo exacto: ¬øel ‚Äútipo‚Äù vive en `PaymentMethod` cat√°logo o como campo `type` en `FanPaymentMethod`? Propuesta: cat√°logo define tipo (`CARD`/`PSE`) y `FanPaymentMethod` guarda `alias` + `reference` + `active`.
-- [PENDIENTE] Lista cerrada de tipos y validaci√≥n exacta por tipo (propuesta inicial: `CARD` y `PSE`, ambos con alias y reference no sensible).
-- [PENDIENTE] Unicidad: mantener UNIQUE(fanId,paymentMethodId) o permitir varios registros del mismo tipo con distinta reference.
-- [PENDIENTE] Confirmar campo `active` en `fan_payment_methods` (no existe hoy) y migraci√≥n asociada.
+- [PENDIENTE] Restringir mutaciones de `/payment-methods` a `ADMINISTRADOR` depende de configuraciÛn de permisos en ms_security (no se enforcea por rol en ms_sports).
 - [PENDIENTE] `docs/historias-usuario.md` marca GC-10 fuera de alcance; actualizar cuando se confirme (entrega 3 incluye GC-08 a GC-11).
-- [PENDIENTE] Si se agrega `PATCH /deactivate`, ¬øtambi√©n `PATCH /activate` por simetr√≠a?
