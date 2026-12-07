@@ -10,6 +10,11 @@ export class TicketResponseDto {
   status!: TicketStatus;
   paymentGateway!: string | null;
   paymentReference!: string | null;
+  epaycoRefPayco!: string | null;
+  paymentTransactionId!: string | null;
+  paymentResponseCode!: string | null;
+  paymentConfirmedByEpayco!: boolean;
+  paymentConfirmedAt!: string | null;
   paidAt!: string | null;
   purchasedAt!: string;
 }

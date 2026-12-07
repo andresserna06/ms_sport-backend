@@ -3302,6 +3302,25 @@
       "name": "payments",
       "item": [
         {
+          "name": "getStatusByReference",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/payments/status/{{paymentReference}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "status",
+                "{{paymentReference}}"
+              ]
+            },
+            "description": "Read-only payment/ticket status by reference. Never marks ticket as paid."
+          }
+        },
+        {
           "name": "fake confirm (dev)",
           "request": {
             "method": "POST",
@@ -3355,7 +3374,7 @@
                 "epayco"
               ]
             },
-            "description": "ePayco confirmation webhook (public). Unknown reference returns 200 ACK ignored.",
+            "description": "ePayco confirmation webhook (public). Accepts JSON/form-urlencoded and extra ePayco fields. Invalid signature => 400. Unknown reference => 200 ACK ignored. Amount must match ticket.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"x_ref_payco\": \"{{paymentReference}}\",\n  \"x_transaction_id\": \"12345\",\n  \"x_transaction_state\": \"Aceptada\",\n  \"x_response\": \"Aceptada\",\n  \"x_amount\": \"50000\",\n  \"x_currency_code\": \"COP\",\n  \"x_signature\": \"<signature>\"\n}",

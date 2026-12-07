@@ -12,6 +12,7 @@ export interface WebhookAck {
   ignored?: boolean;
   ticketId?: number;
   status?: TicketStatus;
+  reference?: string;
 }
 
 @Injectable()
@@ -30,16 +31,18 @@ export class PaymentWebhookService {
       headers: {},
     });
 
-    if (!confirmation.reference) {
-      this.logger.warn('ePayco webhook received without payment reference');
+    const reference = (confirmation.invoice ?? confirmation.reference ?? '').trim();
+    if (!reference) {
+      this.logger.warn('ePayco webhook received without x_id_invoice/reference');
       return { received: true, ignored: true };
     }
 
-    if (!this.isSignatureAccepted(confirmation)) {
+    if (!confirmation.signatureValid) {
+      this.logger.warn(`ePayco webhook rejected: invalid signature for reference ${reference}`);
       throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'Firma de webhook inválida');
     }
 
-    return this.applyConfirmation(confirmation);
+    return this.applyConfirmation({ ...confirmation, reference });
   }
 
   async handleFakeConfirmation(reference: string, status: PaymentConfirmationResult['status']): Promise<WebhookAck> {
@@ -57,38 +60,64 @@ export class PaymentWebhookService {
   }
 
   private async applyConfirmation(confirmation: PaymentConfirmationResult): Promise<WebhookAck> {
-    const ticket = await this.ticketsService.findByPaymentReference(confirmation.reference);
+    const reference = confirmation.reference.trim();
+    const ticket = await this.ticketsService.findByPaymentReference(reference);
     if (!ticket) {
-      this.logger.warn(`Payment webhook ignored: unknown reference ${confirmation.reference}`);
-      return { received: true, ignored: true };
+      this.logger.warn(`Payment webhook ignored: unknown reference ${reference}`);
+      return { received: true, ignored: true, reference };
     }
+
+    this.assertAmountMatches(ticket.price, confirmation);
 
     const nextStatus = this.mapStatus(confirmation.status);
     if (!nextStatus) {
-      this.logger.warn(`Payment webhook ignored: unmapped status ${confirmation.status} for reference ${confirmation.reference}`);
-      return { received: true, ignored: true, ticketId: ticket.id, status: ticket.status };
+      this.logger.warn(`Payment webhook ignored: unmapped status ${confirmation.status} for reference ${reference}`);
+      return { received: true, ignored: true, ticketId: ticket.id, status: ticket.status, reference };
     }
 
-    if (ticket.status === TicketStatus.PAID && nextStatus === TicketStatus.PAID) {
-      return { received: true, ticketId: ticket.id, status: ticket.status };
-    }
-    if (ticket.status === TicketStatus.PAID && nextStatus !== TicketStatus.PAID) {
+    if (ticket.status === TicketStatus.PAID) {
+      if (nextStatus === TicketStatus.PAID) {
+        return { received: true, ticketId: ticket.id, status: ticket.status, reference };
+      }
       this.logger.warn(`Ignoring status transition for paid ticket ${ticket.id} (${ticket.status} -> ${nextStatus})`);
-      return { received: true, ignored: true, ticketId: ticket.id, status: ticket.status };
+      return { received: true, ignored: true, ticketId: ticket.id, status: ticket.status, reference };
     }
+
     if (ticket.status === nextStatus) {
-      return { received: true, ticketId: ticket.id, status: ticket.status };
+      return { received: true, ticketId: ticket.id, status: ticket.status, reference };
     }
 
     const raw = (confirmation.raw ?? {}) as Record<string, unknown>;
+    const now = new Date();
     ticket.status = nextStatus;
     ticket.paymentGateway = confirmation.gateway;
-    ticket.paymentReference = confirmation.reference;
-    ticket.paymentResponseCode = String(raw['x_response'] ?? raw['x_transaction_state'] ?? confirmation.status);
-    ticket.paidAt = nextStatus === TicketStatus.PAID ? (ticket.paidAt ?? new Date()) : ticket.paidAt;
+    ticket.paymentReference = reference;
+    ticket.paymentResponseCode = String(raw['x_cod_response'] ?? raw['x_response'] ?? raw['x_transaction_state'] ?? confirmation.status);
+    ticket.epaycoRefPayco = confirmation.epaycoRef ?? (raw['x_ref_payco'] ? String(raw['x_ref_payco']) : ticket.epaycoRefPayco);
+    ticket.paymentTransactionId = confirmation.transactionId ?? (raw['x_transaction_id'] ? String(raw['x_transaction_id']) : ticket.paymentTransactionId);
+    if (confirmation.gateway === 'EPAYCO') {
+      ticket.paymentConfirmedByEpayco = true;
+      ticket.paymentConfirmedAt = ticket.paymentConfirmedAt ?? now;
+    }
+    if (nextStatus === TicketStatus.PAID) {
+      ticket.paidAt = ticket.paidAt ?? now;
+    }
 
     const saved = await this.ticketsService.save(ticket);
-    return { received: true, ticketId: saved.id, status: saved.status };
+    return { received: true, ticketId: saved.id, status: saved.status, reference };
+  }
+
+  private assertAmountMatches(expectedAmount: number, confirmation: PaymentConfirmationResult): void {
+    if (confirmation.amount === undefined) return;
+    const expected = Number(Number(expectedAmount).toFixed(2));
+    const received = Number(Number(confirmation.amount).toFixed(2));
+    if (Number.isNaN(expected) || Number.isNaN(received)) {
+      throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'Monto de confirmación inválido');
+    }
+    if (expected !== received) {
+      this.logger.warn(`ePayco webhook amount mismatch for reference ${confirmation.reference}`);
+      throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'El monto confirmado no coincide con el valor del boleto');
+    }
   }
 
   private mapStatus(status: PaymentConfirmationResult['status']): TicketStatus | null {
@@ -104,12 +133,5 @@ export class PaymentWebhookService {
       default:
         return null;
     }
-  }
-
-  private isSignatureAccepted(confirmation: PaymentConfirmationResult): boolean {
-    if (confirmation.signatureValid) return true;
-    const allowUnsigned = (this.configService.get<string>('PAYMENT_WEBHOOK_ALLOW_UNSIGNED') ?? '').toLowerCase() === 'true';
-    const provider = (this.configService.get<string>('PAYMENT_GATEWAY_PROVIDER') ?? 'epayco').toLowerCase();
-    return allowUnsigned && provider !== 'epayco';
   }
 }

@@ -54,8 +54,11 @@ No se expone `PUT /tickets` (la compra se crea; el estado cambia por webhook/con
 
 ## Seguridad / configuracion
 - Endpoints de negocio protegidos por `RemotePermissionGuard` (JWT ms_security). Webhooks/confirmacion fake marcados `@Public()`.
-- Variables (`.env.example`, sin secretos): `PAYMENT_GATEWAY_PROVIDER`, `EPAYCO_PUBLIC_KEY`, `EPAYCO_PRIVATE_KEY`, `EPAYCO_P_CUST_ID`, `EPAYCO_P_KEY`, `EPAYCO_TEST`, `EPAYCO_CHECKOUT_URL`, `TICKET_PENDING_MINUTES`, `PAYMENT_WEBHOOK_ALLOW_UNSIGNED`.
-- La firma real de ePayco queda pendiente de formula/credenciales de prueba; el servicio soporta validacion configurable para no bloquear pruebas locales.
+- Variables (`.env.example`, sin secretos): `PAYMENT_GATEWAY_PROVIDER`, `PUBLIC_BASE_URL`, `EPAYCO_PUBLIC_KEY`, `EPAYCO_PRIVATE_KEY` (no usada para firma webhook), `EPAYCO_P_CUST_ID`, `EPAYCO_P_KEY`, `EPAYCO_TEST`, `EPAYCO_RESPONSE_URL`, `TICKET_PENDING_MINUTES`.
+- Firma ePayco real: `SHA256(p_cust_id_cliente^p_key^x_ref_payco^x_transaction_id^x_amount^x_currency_code)` con comparacion timing-safe. En provider `epayco` la firma se valida siempre (firma invalida => 400, no muta ticket). Ref desconocida => 200 ACK + log. Idempotente; ticket `PAID` no retrocede.
+- Monto confirmado debe coincidir con `ticket.price`. Estados por `x_cod_response`: 1=PAID, 2=REJECTED, 3=PENDING, 4=FAILED.
+- Se guarda `epaycoRefPayco` (`x_ref_payco`), `paymentTransactionId`, `paymentResponseCode`, `paymentConfirmedByEpayco`, `paymentConfirmedAt`.
+- `GET /payments/status/:reference`: consulta de solo lectura para frontend; nunca marca pago.
 
 ## Trazabilidad
 - Criterios de venta habilitada/escenario/localidades/cupo: R3-R6, endpoints matches/seating-zones.

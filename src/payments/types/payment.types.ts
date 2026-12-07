@@ -27,10 +27,13 @@ export interface VerifyPaymentConfirmationInput {
 export interface PaymentConfirmationResult {
   gateway: 'EPAYCO' | 'FAKE';
   reference: string;
+  invoice?: string;
+  epaycoRef?: string;
   transactionId?: string;
   status: PaymentConfirmationStatus;
   signatureValid: boolean;
   amount?: number;
+  amountRaw?: string;
   currency?: string;
   reason?: string;
   raw?: unknown;

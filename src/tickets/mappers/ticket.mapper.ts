@@ -18,6 +18,10 @@ export class TicketMapper {
     entity.paymentReference = null;
     entity.paidAt = null;
     entity.paymentResponseCode = null;
+    entity.epaycoRefPayco = null;
+    entity.paymentTransactionId = null;
+    entity.paymentConfirmedByEpayco = false;
+    entity.paymentConfirmedAt = null;
     return entity;
   }
 
@@ -32,6 +36,11 @@ export class TicketMapper {
       status: entity.status,
       paymentGateway: entity.paymentGateway ?? null,
       paymentReference: entity.paymentReference ?? null,
+      epaycoRefPayco: entity.epaycoRefPayco ?? null,
+      paymentTransactionId: entity.paymentTransactionId ?? null,
+      paymentResponseCode: entity.paymentResponseCode ?? null,
+      paymentConfirmedByEpayco: Boolean(entity.paymentConfirmedByEpayco),
+      paymentConfirmedAt: entity.paymentConfirmedAt ? entity.paymentConfirmedAt.toISOString() : null,
       paidAt: entity.paidAt ? entity.paidAt.toISOString() : null,
       purchasedAt: entity.purchasedAt.toISOString(),
     };

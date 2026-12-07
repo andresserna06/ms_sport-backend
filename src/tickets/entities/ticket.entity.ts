@@ -61,6 +61,18 @@ export class Ticket {
   @Column({ type: 'varchar', length: 50, name: 'payment_response_code', nullable: true })
   paymentResponseCode!: string | null;
 
+  @Column({ type: 'varchar', length: 50, name: 'epayco_ref_payco', nullable: true })
+  epaycoRefPayco!: string | null;
+
+  @Column({ type: 'varchar', length: 100, name: 'payment_transaction_id', nullable: true })
+  paymentTransactionId!: string | null;
+
+  @Column({ type: 'boolean', name: 'payment_confirmed_by_epayco', default: false })
+  paymentConfirmedByEpayco!: boolean;
+
+  @Column({ type: 'datetime', name: 'payment_confirmed_at', nullable: true })
+  paymentConfirmedAt!: Date | null;
+
   @CreateDateColumn({ name: 'purchased_at' })
   purchasedAt!: Date;
 
