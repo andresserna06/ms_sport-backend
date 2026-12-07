@@ -150,6 +150,7 @@ export class TicketsService {
         reference: payment.reference,
         status: payment.status,
         checkoutUrl: payment.checkoutUrl,
+        raw: payment.raw,
       },
     };
   }

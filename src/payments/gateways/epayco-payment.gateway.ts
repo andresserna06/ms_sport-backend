@@ -20,8 +20,12 @@ export class EpaycoPaymentGateway implements PaymentGateway {
 
   async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {
     const reference = `TICKET-${input.ticketId}-${Date.now()}`;
-    const publicBaseUrl = (this.configService.get<string>('PUBLIC_BASE_URL') ?? '').trim().replace(/\/$/, '');
-    const confirmationUrl = publicBaseUrl ? `${publicBaseUrl}/payments/webhooks/epayco` : undefined;
+    const rawBaseUrl = (this.configService.get<string>('PUBLIC_BASE_URL') ?? '').trim().replace(/\/+$/, '');
+    const confirmationPath = '/payments/webhooks/epayco';
+    const publicBaseUrl = rawBaseUrl.endsWith(confirmationPath)
+      ? rawBaseUrl.slice(0, -confirmationPath.length)
+      : rawBaseUrl;
+    const confirmationUrl = publicBaseUrl ? `${publicBaseUrl}${confirmationPath}` : undefined;
     const responseUrl = (this.configService.get<string>('EPAYCO_RESPONSE_URL') ?? '').trim() || undefined;
     const test = (this.configService.get<string>('EPAYCO_TEST') ?? 'true').toLowerCase() === 'true';
     const amount = Number(input.amount).toFixed(2);
@@ -33,7 +37,7 @@ export class EpaycoPaymentGateway implements PaymentGateway {
     if (!publicBaseUrl) {
       this.logger.warn('PUBLIC_BASE_URL is missing; ePayco confirmation webhook URL will be empty');
     }
-    this.logger.log(`ePayco initiatePayment ticketId=${input.ticketId} reference=${reference} amount=${amount} currency=${input.currency} test=${test} hasKey=${Boolean(key)} confirmationUrlPresent=${Boolean(confirmationUrl)} responseUrlPresent=${Boolean(responseUrl)}`);
+    this.logger.log(`ePayco initiatePayment ticketId=${input.ticketId} reference=${reference} amount=${amount} currency=${input.currency} test=${test} hasKey=${Boolean(key)} confirmationUrlPresent=${Boolean(confirmationUrl)} confirmationNormalized=${rawBaseUrl !== publicBaseUrl} responseUrlPresent=${Boolean(responseUrl)}`);
 
     return {
       gateway: 'EPAYCO',

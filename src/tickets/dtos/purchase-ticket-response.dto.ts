@@ -1,4 +1,4 @@
-import { TicketResponseDto } from './ticket-response.dto';
+﻿import { TicketResponseDto } from './ticket-response.dto';
 
 export class PurchaseTicketResponseDto {
   ticket!: TicketResponseDto;
@@ -7,5 +7,6 @@ export class PurchaseTicketResponseDto {
     reference: string;
     status: string;
     checkoutUrl?: string;
+    raw?: unknown;
   };
 }
