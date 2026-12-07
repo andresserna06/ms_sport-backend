@@ -36,6 +36,9 @@ export class SeatingZone {
   })
   price!: number;
 
+  @Column({ type: 'boolean', default: true })
+  active!: boolean;
+
   @ManyToOne(() => Venue, (venue) => venue.seatingZones, {
     nullable: false,
     onDelete: 'RESTRICT',

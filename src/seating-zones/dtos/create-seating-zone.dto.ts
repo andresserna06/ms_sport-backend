@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -12,7 +13,7 @@ import {
 import { trimString } from '../../common/transformers/query-transformers';
 
 export class CreateSeatingZoneDto {
-  @IsInt({ message: 'El campo escenario debe ser un nÃºmero entero' })
+  @IsInt({ message: 'El campo escenario debe ser un número entero' })
   @IsPositive({ message: 'El campo escenario debe ser un id positivo' })
   venueId!: number;
 
@@ -25,14 +26,18 @@ export class CreateSeatingZoneDto {
   name!: string;
 
   @IsOptional()
-  @IsInt({ message: 'El campo capacidad debe ser un nÃºmero entero' })
+  @IsInt({ message: 'El campo capacidad debe ser un número entero' })
   @Min(0, { message: 'El campo capacidad no puede ser menor que 0' })
   capacity?: number;
 
   @IsNumber(
     { maxDecimalPlaces: 2 },
-    { message: 'El campo precio debe ser un nÃºmero con mÃ¡ximo 2 decimales' },
+    { message: 'El campo precio debe ser un número con máximo 2 decimales' },
   )
   @Min(0, { message: 'El campo precio no puede ser negativo' })
   price!: number;
+
+  @IsOptional()
+  @IsBoolean({ message: 'El campo estado activo debe ser true o false' })
+  active?: boolean;
 }

@@ -2283,15 +2283,63 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/seating-zones",
+              "raw": "{{baseUrl}}/seating-zones?venueId={{venueId}}&active=true&all=false",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "seating-zones"
+              ],
+              "query": [
+                {
+                  "key": "venueId",
+                  "value": "{{venueId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "active",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "all",
+                  "value": "false",
+                  "disabled": true
+                }
               ]
             },
-            "description": ""
+            "description": "Por defecto solo activas. Usa venueId/active/all para filtrar."
+          }
+        },
+        {
+          "name": "findByVenue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/venues/{{venueId}}/seating-zones?active=true&all=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "venues",
+                "{{venueId}}",
+                "seating-zones"
+              ],
+              "query": [
+                {
+                  "key": "active",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "all",
+                  "value": "false",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Localidades disponibles por escenario."
           }
         },
         {
@@ -2334,7 +2382,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": 1,\n  \"name\": \"Norte\",\n  \"capacity\": 100,\n  \"price\": 50000\n}",
+              "raw": "{\n  \"venueId\": 1,\n  \"name\": \"Norte\",\n  \"capacity\": 100,\n  \"price\": 50000,\n  \"active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2366,13 +2414,51 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": 1,\n  \"name\": \"Norte\",\n  \"capacity\": 120,\n  \"price\": 55000\n}",
+              "raw": "{\n  \"venueId\": 1,\n  \"name\": \"Norte\",\n  \"capacity\": 120,\n  \"price\": 55000,\n  \"active\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          }
+        },
+        {
+          "name": "activate",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seating-zones/{{seatingZoneId}}/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seating-zones",
+                "{{seatingZoneId}}",
+                "activate"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "deactivate",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/seating-zones/{{seatingZoneId}}/deactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "seating-zones",
+                "{{seatingZoneId}}",
+                "deactivate"
+              ]
+            },
+            "description": ""
           }
         },
         {
@@ -2390,7 +2476,7 @@
                 "{{seatingZoneId}}"
               ]
             },
-            "description": ""
+            "description": "409 si tiene boletos asociados."
           }
         }
       ]
