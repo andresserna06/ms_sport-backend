@@ -1,0 +1,37 @@
+export interface InitiatePaymentInput {
+  ticketId: number;
+  amount: number;
+  currency: 'COP';
+  description: string;
+  fanId: number;
+  fanPaymentMethodId: number;
+  paymentMethodType: string;
+}
+
+export interface InitiatePaymentResult {
+  gateway: 'EPAYCO' | 'FAKE';
+  reference: string;
+  status: 'PENDING' | 'FAILED';
+  checkoutUrl?: string;
+  raw?: unknown;
+}
+
+export type PaymentConfirmationStatus = 'APPROVED' | 'REJECTED' | 'FAILED' | 'PENDING' | 'UNKNOWN';
+
+export interface VerifyPaymentConfirmationInput {
+  headers: Record<string, string | string[] | undefined>;
+  body: Record<string, unknown>;
+  query?: Record<string, unknown>;
+}
+
+export interface PaymentConfirmationResult {
+  gateway: 'EPAYCO' | 'FAKE';
+  reference: string;
+  transactionId?: string;
+  status: PaymentConfirmationStatus;
+  signatureValid: boolean;
+  amount?: number;
+  currency?: string;
+  reason?: string;
+  raw?: unknown;
+}
