@@ -2,21 +2,20 @@
 """
 Simulador de seguimiento espacial para HU-GC-09 (ms_sports).
 
-Genera coordenadas aleatorias continuas (0..100 en X e Y) para los jugadores
-participantes y la pelota de un partido en estado IN_PROGRESS, enviándolas al
-backend para que las persista en MySQL y las transmita por WebSocket al frontend.
+Modo automático (solo darle Ejecutar / Play):
+  python scripts/simulate_tracking.py
+  Se conecta por Socket.IO a /tracking y espera a que el frontend abra la
+  pizarra de cualquier partido en curso (IN_PROGRESS) para empezar a enviar
+  coordenadas aleatorias en tiempo real sin necesidad de token ni match_id.
 
-Ejemplos de uso:
-  1) Modo HTTP (sin dependencias externas, requiere token Bearer):
-     python scripts/simulate_tracking.py --match-id 1 --token "TU_JWT"
-
-  2) Modo Socket.IO (requiere: pip install python-socketio[client]):
-     python scripts/simulate_tracking.py --match-id 1 --mode socket --token "TU_JWT"
+Modo manual por consola (opcional):
+  python scripts/simulate_tracking.py --match-id 1 --token "TU_JWT"
 """
 
 import argparse
 import json
 import random
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -48,7 +47,7 @@ def build_initial_state(board: dict):
     ball = board.get("ball")
 
     positions = {}
-    for idx, player in enumerate(players):
+    for player in players:
         px = player.get("x")
         py = player.get("y")
         if px is None or py is None:
@@ -95,6 +94,68 @@ def next_frame(players, ball_pos, positions):
     return frame, ball_pos
 
 
+def run_auto_socket_loop(base_url: str, interval: float):
+    try:
+        import socketio  # type: ignore
+    except ImportError as exc:
+        raise SystemExit(
+            "Instala python-socketio[client]: pip install python-socketio[client]"
+        ) from exc
+
+    sio = socketio.Client()
+    lock = threading.Lock()
+    active_matches: dict[int, tuple[list, tuple | None, dict]] = {}
+
+    @sio.on("simulation:start", namespace="/tracking")
+    def on_simulation_start(board):
+        match_id = board.get("match", {}).get("id")
+        if not match_id:
+            return
+        players, ball_pos, positions = build_initial_state(board)
+        if not players and ball_pos is None:
+            print(f"[Partido {match_id}] Sin jugadores con contrato ni pelota asignada.")
+            return
+        with lock:
+            active_matches[match_id] = (players, ball_pos, positions)
+        print(f"[Partido {match_id}] Simulación iniciada (jugadores={len(players)}, pelota={'si' if ball_pos else 'no'})")
+
+    @sio.on("simulation:stop", namespace="/tracking")
+    def on_simulation_stop(payload):
+        match_id = (payload or {}).get("matchId")
+        with lock:
+            removed = active_matches.pop(match_id, None)
+        if removed is not None:
+            print(f"[Partido {match_id}] Pizarra cerrada, simulación pausada.")
+
+    @sio.event(namespace="/tracking")
+    def connect():
+        print(f"Conectado a {base_url}/tracking. Esperando que abras una pizarra en el frontend...")
+        sio.emit("simulator:register", namespace="/tracking")
+
+    sio.connect(base_url, namespaces=["/tracking"])
+
+    try:
+        step = 0
+        while True:
+            with lock:
+                match_ids = list(active_matches.keys())
+                for match_id in match_ids:
+                    players, ball_pos, positions = active_matches[match_id]
+                    frame, ball_pos = next_frame(players, ball_pos, positions)
+                    active_matches[match_id] = (players, ball_pos, positions)
+                    if frame:
+                        sio.emit(
+                            "positions:batch",
+                            {"matchId": match_id, "positions": frame},
+                            namespace="/tracking",
+                        )
+                        step += 1
+                        print(f"[Tick {step}] Partido {match_id}: enviadas {len(frame)} posiciones")
+            time.sleep(interval)
+    finally:
+        sio.disconnect()
+
+
 def run_http_loop(base_url: str, match_id: int, token: str | None, interval: float, iterations: int):
     board = http_request(f"{base_url}/matches/{match_id}/board", token=token)
     players, ball_pos, positions = build_initial_state(board)
@@ -118,50 +179,18 @@ def run_http_loop(base_url: str, match_id: int, token: str | None, interval: flo
         time.sleep(interval)
 
 
-def run_socket_loop(base_url: str, match_id: int, token: str | None, interval: float, iterations: int):
-    try:
-        import socketio  # type: ignore
-    except ImportError as exc:
-        raise SystemExit(
-            "Para --mode socket instala python-socketio[client]: pip install python-socketio[client]"
-        ) from exc
-
-    board = http_request(f"{base_url}/matches/{match_id}/board", token=token)
-    players, ball_pos, positions = build_initial_state(board)
-
-    sio = socketio.Client()
-    sio.connect(base_url, namespaces=["/tracking"])
-    print(f"Conectado por Socket.IO a {base_url}/tracking para partido {match_id}")
-
-    try:
-        step = 0
-        while iterations == 0 or step < iterations:
-            step += 1
-            frame, ball_pos = next_frame(players, ball_pos, positions)
-            sio.emit(
-                "positions:batch",
-                {"matchId": match_id, "positions": frame},
-                namespace="/tracking",
-            )
-            print(f"[Socket Tick {step}] Emitidas {len(frame)} posiciones al partido {match_id}")
-            time.sleep(interval)
-    finally:
-        sio.disconnect()
-
-
 def main():
     parser = argparse.ArgumentParser(description="Simulador de seguimiento espacial HU-GC-09")
     parser.add_argument("--base-url", default="http://localhost:3001", help="URL base de ms_sports")
-    parser.add_argument("--match-id", type=int, required=True, help="ID del partido en curso (IN_PROGRESS)")
-    parser.add_argument("--token", default=None, help="Token JWT Bearer (requerido para endpoints HTTP protegidos)")
-    parser.add_argument("--mode", choices=["http", "socket"], default="http", help="Canal de envío al backend")
+    parser.add_argument("--match-id", type=int, default=None, help="ID del partido (si se omite, escucha automáticamente al frontend)")
+    parser.add_argument("--token", default=None, help="Token JWT Bearer (solo requerido en modo HTTP manual)")
     parser.add_argument("--interval", type=float, default=1.0, help="Segundos entre cada envío de coordenadas")
-    parser.add_argument("--iterations", type=int, default=0, help="Cantidad de ciclos (0 = infinito hasta Ctrl+C)")
+    parser.add_argument("--iterations", type=int, default=0, help="Cantidad de ciclos en modo manual (0 = infinito)")
     args = parser.parse_args()
 
     try:
-        if args.mode == "socket":
-            run_socket_loop(args.base_url.rstrip("/"), args.match_id, args.token, args.interval, args.iterations)
+        if args.match_id is None:
+            run_auto_socket_loop(args.base_url.rstrip("/"), args.interval)
         else:
             run_http_loop(args.base_url.rstrip("/"), args.match_id, args.token, args.interval, args.iterations)
     except urllib.error.HTTPError as err:
