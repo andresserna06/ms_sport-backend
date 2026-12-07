@@ -1,4 +1,4 @@
-import { Logger, Module, forwardRef } from '@nestjs/common';
+﻿import { Module, forwardRef } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TicketsModule } from '../tickets/tickets.module';
 import { EpaycoWebhookController } from './controllers/epayco-webhook.controller';
@@ -28,13 +28,11 @@ import { PaymentsService } from './services/payments.service';
         fake: FakePaymentGateway,
       ) => {
         const provider = (config.get<string>('PAYMENT_GATEWAY_PROVIDER') ?? 'fake').trim().toLowerCase();
-        const selected = provider === 'epayco' ? epayco : fake;
-        Logger.log(`Payment gateway provider selected: ${provider === 'epayco' ? 'epayco' : 'fake'}`, 'PaymentsModule');
-        return selected;
+        return provider === 'epayco' ? epayco : fake;
       },
       inject: [ConfigService, EpaycoPaymentGateway, FakePaymentGateway],
     },
   ],
-  exports: [PAYMENT_GATEWAY, PaymentWebhookService, PaymentsService],
+  exports: [PAYMENT_GATEWAY],
 })
 export class PaymentsModule {}

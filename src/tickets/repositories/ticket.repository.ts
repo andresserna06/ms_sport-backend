@@ -1,5 +1,4 @@
-import { Ticket } from '../entities/ticket.entity';
-import { TicketStatus } from '../entities/ticket-status.enum';
+﻿import { Ticket } from '../entities/ticket.entity';
 
 export const TICKETS_REPOSITORY = Symbol('TICKETS_REPOSITORY');
 

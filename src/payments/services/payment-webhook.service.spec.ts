@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+﻿import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApplicationException } from '../../exception/application.exception';
 import { ErrorCase } from '../../exception/error-case.enum';
@@ -36,7 +36,7 @@ describe('PaymentWebhookService', () => {
     signatureService = { verify: jest.fn() };
     configService = {
       get: jest.fn((key: string) => {
-        const values: Record<string, string> = { PAYMENT_GATEWAY_PROVIDER: 'fake', PAYMENT_WEBHOOK_ALLOW_UNSIGNED: 'true' };
+        const values: Record<string, string> = { PAYMENT_GATEWAY_PROVIDER: 'fake' };
         return values[key];
       }),
     };
@@ -45,7 +45,6 @@ describe('PaymentWebhookService', () => {
       signatureService as unknown as EpaycoSignatureService,
       configService as unknown as ConfigService,
     );
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
 
   it('marks ticket as paid on approved fake confirmation', async () => {

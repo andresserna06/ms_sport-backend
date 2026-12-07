@@ -1,11 +1,11 @@
-﻿import { Inject, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+﻿import { Injectable } from '@nestjs/common';
 import { ApplicationException } from '../../exception/application.exception';
 import { ErrorCase } from '../../exception/error-case.enum';
 import { TicketStatus } from '../../tickets/entities/ticket-status.enum';
 import { TicketsService } from '../../tickets/services/tickets.service';
 import { EpaycoSignatureService } from '../gateways/epayco-signature.service';
 import { PaymentConfirmationResult } from '../types/payment.types';
+import { ConfigService } from '@nestjs/config';
 
 export interface WebhookAck {
   received: boolean;
@@ -17,8 +17,6 @@ export interface WebhookAck {
 
 @Injectable()
 export class PaymentWebhookService {
-  private readonly logger = new Logger(PaymentWebhookService.name);
-
   constructor(
     private readonly ticketsService: TicketsService,
     private readonly signatureService: EpaycoSignatureService,
@@ -32,14 +30,11 @@ export class PaymentWebhookService {
     });
 
     const reference = (confirmation.invoice ?? confirmation.reference ?? '').trim();
-    this.logger.log(`ePayco confirmation parsed reference=${reference || 'n/a'} signatureValid=${confirmation.signatureValid} status=${confirmation.status} amount=${confirmation.amount ?? 'n/a'} epaycoRefPresent=${Boolean(confirmation.epaycoRef)}`);
     if (!reference) {
-      this.logger.warn('ePayco webhook received without x_id_invoice/reference');
       return { received: true, ignored: true };
     }
 
     if (!confirmation.signatureValid) {
-      this.logger.warn(`ePayco webhook rejected: invalid signature for reference ${reference}`);
       throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'Firma de webhook inválida');
     }
 
@@ -48,7 +43,6 @@ export class PaymentWebhookService {
 
   async handleFakeConfirmation(reference: string, status: PaymentConfirmationResult['status']): Promise<WebhookAck> {
     const provider = (this.configService.get<string>('PAYMENT_GATEWAY_PROVIDER') ?? 'epayco').toLowerCase();
-    this.logger.log(`Fake confirmation requested provider=${provider} reference=${reference} status=${status}`);
     if (provider !== 'fake') {
       throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'La confirmación fake solo está disponible cuando PAYMENT_GATEWAY_PROVIDER=fake');
     }
@@ -65,7 +59,6 @@ export class PaymentWebhookService {
     const reference = confirmation.reference.trim();
     const ticket = await this.ticketsService.findByPaymentReference(reference);
     if (!ticket) {
-      this.logger.warn(`Payment webhook ignored: unknown reference ${reference}`);
       return { received: true, ignored: true, reference };
     }
 
@@ -73,21 +66,17 @@ export class PaymentWebhookService {
 
     const nextStatus = this.mapStatus(confirmation.status);
     if (!nextStatus) {
-      this.logger.warn(`Payment webhook ignored: unmapped status ${confirmation.status} for reference ${reference}`);
       return { received: true, ignored: true, ticketId: ticket.id, status: ticket.status, reference };
     }
 
     if (ticket.status === TicketStatus.PAID) {
       if (nextStatus === TicketStatus.PAID) {
-        this.logger.log(`Payment webhook idempotent: ticket already PAID ticketId=${ticket.id} reference=${reference}`);
         return { received: true, ticketId: ticket.id, status: ticket.status, reference };
       }
-      this.logger.warn(`Ignoring status transition for paid ticket ${ticket.id} (${ticket.status} -> ${nextStatus}) reference=${reference}`);
       return { received: true, ignored: true, ticketId: ticket.id, status: ticket.status, reference };
     }
 
     if (ticket.status === nextStatus) {
-      this.logger.log(`Payment webhook ignored: same status ticketId=${ticket.id} status=${ticket.status} reference=${reference}`);
       return { received: true, ticketId: ticket.id, status: ticket.status, reference };
     }
 
@@ -108,7 +97,6 @@ export class PaymentWebhookService {
     }
 
     const saved = await this.ticketsService.save(ticket);
-    this.logger.log(`Payment confirmation applied ticketId=${saved.id} reference=${reference} previousStatus=${ticket.status === nextStatus ? nextStatus : 'updated'} status=${saved.status} gateway=${saved.paymentGateway ?? 'n/a'} confirmedByEpayco=${saved.paymentConfirmedByEpayco}`);
     return { received: true, ticketId: saved.id, status: saved.status, reference };
   }
 
@@ -120,7 +108,6 @@ export class PaymentWebhookService {
       throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'Monto de confirmación inválido');
     }
     if (expected !== received) {
-      this.logger.warn(`ePayco webhook amount mismatch for reference ${confirmation.reference} expected=${expected} received=${received}`);
       throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'El monto confirmado no coincide con el valor del boleto');
     }
   }

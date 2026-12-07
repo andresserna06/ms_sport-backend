@@ -1,12 +1,9 @@
 ﻿import { ConfigService } from '@nestjs/config';
 import { EpaycoPaymentGateway } from './epayco-payment.gateway';
-import { EpaycoSignatureService } from './epayco-signature.service';
 
 describe('EpaycoPaymentGateway', () => {
-  const signatureService = { verify: jest.fn() } as unknown as EpaycoSignatureService;
-
   const build = (values: Record<string, string>) =>
-    new EpaycoPaymentGateway(signatureService, {
+    new EpaycoPaymentGateway({
       get: jest.fn((key: string) => values[key]),
     } as unknown as ConfigService);
 
