@@ -2,12 +2,15 @@ import { forwardRef, Inject, Logger } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
+  OnGatewayDisconnect,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
   WsException,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { MatchStatus } from '../../matches/entities/match.entity';
+import type { MatchBoardResponseDto } from '../dtos/match-board-response.dto';
 import type { MatchPositionItemDto } from '../dtos/record-match-positions.dto';
 import type { SpatialPositionResponseDto } from '../dtos/spatial-position-response.dto';
 import { SpatialPositionsService } from '../services/spatial-positions.service';
@@ -25,6 +28,8 @@ interface SendBatchPayload {
   positions: MatchPositionItemDto[];
 }
 
+const SIMULATORS_ROOM = 'simulators';
+
 @WebSocketGateway({
   namespace: '/tracking',
   cors: {
@@ -32,8 +37,9 @@ interface SendBatchPayload {
     credentials: true,
   },
 })
-export class SpatialTrackingGateway {
+export class SpatialTrackingGateway implements OnGatewayDisconnect {
   private readonly logger = new Logger(SpatialTrackingGateway.name);
+  private readonly watchedMatches = new Map<number, Set<string>>();
 
   @WebSocketServer()
   server?: Server;
@@ -42,6 +48,15 @@ export class SpatialTrackingGateway {
     @Inject(forwardRef(() => SpatialPositionsService))
     private readonly spatialPositionsService: SpatialPositionsService,
   ) {}
+
+  handleDisconnect(client: Socket): void {
+    for (const [matchId, clients] of this.watchedMatches.entries()) {
+      if (clients.delete(client.id) && clients.size === 0) {
+        this.watchedMatches.delete(matchId);
+        this.server?.to(SIMULATORS_ROOM).emit('simulation:stop', { matchId });
+      }
+    }
+  }
 
   emitPositionUpdated(position: SpatialPositionResponseDto): void {
     this.server
@@ -62,6 +77,21 @@ export class SpatialTrackingGateway {
     }
   }
 
+  @SubscribeMessage('simulator:register')
+  async handleRegisterSimulator(@ConnectedSocket() client: Socket) {
+    await client.join(SIMULATORS_ROOM);
+    this.logger.debug(`Simulator ${client.id} registered`);
+
+    for (const matchId of this.watchedMatches.keys()) {
+      const board = await this.spatialPositionsService.getMatchBoard(matchId);
+      if (board.match.status === MatchStatus.IN_PROGRESS) {
+        client.emit('simulation:start', board);
+      }
+    }
+
+    return { registered: true };
+  }
+
   @SubscribeMessage('match:join')
   async handleJoinMatch(
     @ConnectedSocket() client: Socket,
@@ -72,8 +102,21 @@ export class SpatialTrackingGateway {
     await client.join(room);
     this.logger.debug(`Client ${client.id} joined ${room}`);
 
-    const board = await this.spatialPositionsService.getMatchBoard(matchId);
+    let viewers = this.watchedMatches.get(matchId);
+    if (!viewers) {
+      viewers = new Set<string>();
+      this.watchedMatches.set(matchId, viewers);
+    }
+    viewers.add(client.id);
+
+    const board: MatchBoardResponseDto =
+      await this.spatialPositionsService.getMatchBoard(matchId);
     client.emit('match:state', board);
+
+    if (board.match.status === MatchStatus.IN_PROGRESS) {
+      this.server?.to(SIMULATORS_ROOM).emit('simulation:start', board);
+    }
+
     return { joined: room, matchId };
   }
 
@@ -85,6 +128,13 @@ export class SpatialTrackingGateway {
     const matchId = this.parseMatchId(payload?.matchId);
     const room = this.roomName(matchId);
     await client.leave(room);
+
+    const viewers = this.watchedMatches.get(matchId);
+    if (viewers && viewers.delete(client.id) && viewers.size === 0) {
+      this.watchedMatches.delete(matchId);
+      this.server?.to(SIMULATORS_ROOM).emit('simulation:stop', { matchId });
+    }
+
     return { left: room, matchId };
   }
 
