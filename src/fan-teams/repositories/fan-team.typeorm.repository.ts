@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { translateDatabaseError } from '../../common/persistence/database-errors';
 import { FanTeam } from '../entities/fan-team.entity';
-import { FanTeamRepository } from './fan-team.repository';
+import { type FanTeamFilter, FanTeamRepository } from './fan-team.repository';
 
 @Injectable()
 export class FanTeamTypeOrmRepository implements FanTeamRepository {
@@ -11,12 +11,30 @@ export class FanTeamTypeOrmRepository implements FanTeamRepository {
     @InjectRepository(FanTeam) private readonly orm: Repository<FanTeam>,
   ) {}
 
-  findAll(): Promise<FanTeam[]> {
-    return this.orm.find({ order: { id: 'ASC' } });
+  findAll(filter: FanTeamFilter = {}): Promise<FanTeam[]> {
+    return this.orm.find({
+      where: {
+        ...(filter.fanId !== undefined ? { fanId: filter.fanId } : {}),
+        ...(filter.teamId !== undefined ? { teamId: filter.teamId } : {}),
+      },
+      relations: { fan: true, team: true },
+      order: { id: 'ASC' },
+    });
   }
 
   findById(id: number): Promise<FanTeam | null> {
     return this.orm.findOne({ where: { id } });
+  }
+
+  findDetail(id: number): Promise<FanTeam | null> {
+    return this.orm.findOne({
+      where: { id },
+      relations: { fan: true, team: true },
+    });
+  }
+
+  findByFanAndTeam(fanId: number, teamId: number): Promise<FanTeam | null> {
+    return this.orm.findOne({ where: { fanId, teamId } });
   }
 
   async save(entity: FanTeam): Promise<FanTeam> {
