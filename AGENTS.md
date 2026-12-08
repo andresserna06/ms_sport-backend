@@ -11,9 +11,8 @@ contradice este archivo o las skills, gana este archivo.
   Las migraciones van en `src/migrations` (`synchronize: false`); las entidades en `src/**/*.entity.ts`.
 - Alcance: 16 historias de usuario en `docs/historias-usuario.md`
   (HU-GD-01 a HU-GD-08 y HU-GC-01 a HU-GC-08).
-- Fuera de alcance: seguimiento espacial (pizarra), métodos de pago y apuestas
-  (HU-GC-09 a HU-GC-11). Aficionado, Boleto y Apuesta solo existen en versión
-  mínima para poder calcular los destinatarios de las notificaciones.
+- Tercera entrega: se agregan métodos de pago (HU-GC-10) y apuestas (HU-GC-11,
+  ver `docs/specs/HU-GC-11.md`).
 
 ## Ecosistema de microservicios
 
