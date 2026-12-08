@@ -77,9 +77,9 @@ export class SpatialTrackingGateway implements OnGatewayDisconnect {
     }
   }
 
-  @SubscribeMessage('simulator:register')
+  @SubscribeMessage('simulator:register') // escucha el mensaje
   async handleRegisterSimulator(@ConnectedSocket() client: Socket) {
-    await client.join(SIMULATORS_ROOM);
+    await client.join(SIMULATORS_ROOM); // lo ingresa al grupo de simuladores
     this.logger.debug(`Simulator ${client.id} registered`);
 
     for (const matchId of this.watchedMatches.keys()) {

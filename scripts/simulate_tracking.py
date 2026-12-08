@@ -102,7 +102,7 @@ def run_auto_socket_loop(base_url: str, interval: float):
             "Instala python-socketio[client]: pip install python-socketio[client]"
         ) from exc
 
-    sio = socketio.Client()
+    sio = socketio.Client() # Crea el cliente socket 
     lock = threading.Lock()
     active_matches: dict[int, tuple[list, tuple | None, dict]] = {}
 
@@ -130,8 +130,8 @@ def run_auto_socket_loop(base_url: str, interval: float):
     @sio.event(namespace="/tracking")
     def connect():
         print(f"Conectado a {base_url}/tracking. Esperando que abras una pizarra en el frontend...")
-        sio.emit("simulator:register", namespace="/tracking")
-
+        sio.emit("simulator:register", namespace="/tracking")  # "Le dice al backend registrame como simulador e indica por cuál puerta o pabellón  del backend (/tracking) debe enviar ese mensaje"
+  
     sio.connect(base_url, namespaces=["/tracking"])
 
     try:
