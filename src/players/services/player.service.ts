@@ -67,6 +67,12 @@ export class PlayerService {
     return this.playerMapper.toResponseDto(player);
   }
 
+  // Ids of ms_security users (among `userIds`) that have an active player profile.
+  // Used by other modules (e.g. chat) to know who is a player.
+  async findActiveUserIds(userIds: number[]): Promise<number[]> {
+    return this.playerRepository.findActiveUserIds(userIds);
+  }
+
   async update(id: number, dto: UpdatePlayerDto): Promise<PlayerResponseDto> {
     const player = await this.getPlayerOrFail(id);
     await this.ensureDocumentIsAvailable(dto.document.trim(), id);

@@ -61,6 +61,17 @@ export class PlayerTypeOrmRepository implements PlayerRepository {
     return (await qb.getCount()) > 0;
   }
 
+  async findActiveUserIds(userIds: number[]): Promise<number[]> {
+    if (userIds.length === 0) return [];
+    const players = await this.orm
+      .createQueryBuilder('player')
+      .select('player.userId', 'userId')
+      .where('player.userId IN (:...userIds)', { userIds })
+      .andWhere('player.active = :active', { active: true })
+      .getRawMany<{ userId: number }>();
+    return players.map((player) => Number(player.userId));
+  }
+
   async existsByUserId(userId: number, excludeId?: number): Promise<boolean> {
     const qb = this.orm
       .createQueryBuilder('player')

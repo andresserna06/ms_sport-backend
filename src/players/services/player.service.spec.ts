@@ -20,6 +20,7 @@ describe('PlayerService', () => {
       findById: jest.fn(),
       existsByDocument: jest.fn(),
       existsByUserId: jest.fn(),
+      findActiveUserIds: jest.fn(),
       save: jest.fn(),
       remove: jest.fn(),
     };
