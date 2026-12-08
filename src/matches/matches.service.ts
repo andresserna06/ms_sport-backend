@@ -1,4 +1,5 @@
 ﻿import { Inject, Injectable, Logger } from '@nestjs/common';
+import { BET_SETTLER, type BetSettler } from '../bets/ports/bet-settler.port';
 import { ApplicationException } from '../exception/application.exception';
 import { ErrorCase } from '../exception/error-case.enum';
 import { MATCH_NOTIFIER, type MatchNotifier } from '../notifications/ports/match-notifier.port';
@@ -38,6 +39,8 @@ export class MatchesService {
     private readonly matchNotifier: MatchNotifier,
     private readonly venuesService: VenuesService,
     private readonly tournamentVenuesService: TournamentVenuesService,
+    @Inject(BET_SETTLER)
+    private readonly betSettler: BetSettler,
   ) {}
 
   async create(
@@ -147,7 +150,12 @@ export class MatchesService {
     return this.matchMapper.toResponseDto(await this.matchesRepository.save(match));
   }
 
-  async finishMatch(id: number, homeScore?: number, awayScore?: number): Promise<MatchResponseDto> {
+  async finishMatch(
+    id: number,
+    homeScore?: number,
+    awayScore?: number,
+    authorizationHeader?: string,
+  ): Promise<MatchResponseDto> {
     const match = await this.getMatchOrFail(id);
     if (match.status === MatchStatus.CANCELLED) {
       throw new ApplicationException(ErrorCase.INVALID_STATE, `No se puede finalizar el partido ${id} porque est? cancelado`);
@@ -167,7 +175,10 @@ export class MatchesService {
     match.homeScore = finalHomeScore;
     match.awayScore = finalAwayScore;
     match.status = MatchStatus.FINISHED;
-    return this.matchMapper.toResponseDto(await this.matchesRepository.save(match));
+    const saved = await this.matchesRepository.save(match);
+    // HU-GC-11 (C17): the bets are settled as soon as the match finishes.
+    await this.settleBets(id, authorizationHeader);
+    return this.matchMapper.toResponseDto(saved);
   }
 
   async startMatch(id: number): Promise<MatchResponseDto> {
@@ -178,6 +189,33 @@ export class MatchesService {
     this.assertTeamsAssigned(match);
     match.status = MatchStatus.IN_PROGRESS;
     return this.matchMapper.toResponseDto(await this.matchesRepository.save(match));
+  }
+
+  // HU-GC-11 (C20): a SCHEDULED or IN_PROGRESS match can be cancelled; its
+  // pending bets are voided (amount refunded).
+  async cancelMatch(id: number, authorizationHeader?: string): Promise<MatchResponseDto> {
+    const match = await this.getMatchOrFail(id);
+    if (match.status !== MatchStatus.SCHEDULED && match.status !== MatchStatus.IN_PROGRESS) {
+      throw new ApplicationException(
+        ErrorCase.INVALID_STATE,
+        'Solo se puede cancelar un partido en estado SCHEDULED o IN_PROGRESS',
+      );
+    }
+    match.status = MatchStatus.CANCELLED;
+    const saved = await this.matchesRepository.save(match);
+    await this.settleBets(id, authorizationHeader);
+    return this.matchMapper.toResponseDto(saved);
+  }
+
+  // HU-GC-11: settles (or voids, if cancelled) the pending bets of the match.
+  // A failure never undoes the finish or the cancellation: it is logged and the
+  // admin can retry with POST /matches/:matchId/bets/settlement.
+  private async settleBets(id: number, authorizationHeader?: string): Promise<void> {
+    try {
+      await this.betSettler.settleMatch(id, authorizationHeader);
+    } catch (error) {
+      this.logger.error(`No se pudieron liquidar las apuestas del partido ${id}: ${String(error)}`);
+    }
   }
 
 

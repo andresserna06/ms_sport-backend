@@ -57,6 +57,7 @@ export class MatchResultsService {
       matchId,
       dto?.homeScore,
       dto?.awayScore,
+      authorizationHeader,
     );
 
     const [events, homeTeam, awayTeam] = await Promise.all([
