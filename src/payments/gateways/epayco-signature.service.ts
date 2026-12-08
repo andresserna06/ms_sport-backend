@@ -1,73 +1,68 @@
-import { createHash, timingSafeEqual } from 'crypto';
-import { Injectable } from '@nestjs/common';
-import { PaymentConfirmationResult, VerifyPaymentConfirmationInput } from '../types/payment.types';
+﻿import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
+import { PaymentConfirmationResult } from '../types/payment.types';
 
 @Injectable()
 export class EpaycoSignatureService {
-  verify(input: VerifyPaymentConfirmationInput): PaymentConfirmationResult {
-    const body = input.body ?? {};
-    const invoice = this.asString(body.x_id_invoice);
-    const refPayco = this.asString(body.x_ref_payco ?? body.ref_payco);
-    const transactionId = this.asString(body.x_transaction_id) || undefined;
-    const amountRaw = this.asString(body.x_amount);
-    const currency = this.asString(body.x_currency_code) || undefined;
-    const signature = this.asString(body.x_signature).toLowerCase();
-    const codResponse = this.asString(body.x_cod_response);
-    const responseText = this.asString(body.x_response_reason_text ?? body.x_response_reason);
-    const response = this.asString(body.x_response ?? body.x_transaction_state);
+  private readonly logger = new Logger(EpaycoSignatureService.name);
 
-    const custId = process.env.EPAYCO_P_CUST_ID ?? '';
-    const pKey = process.env.EPAYCO_P_KEY ?? '';
-    const expected = this.buildSignature(custId, pKey, refPayco, transactionId ?? '', amountRaw, currency ?? '');
-    const signatureValid = this.safeEqual(expected, signature);
+  constructor(private readonly configService: ConfigService) {}
+
+  verify(payload: Record<string, unknown>): PaymentConfirmationResult {
+    const custId = this.configService.get<string>('EPAYCO_P_CUST_ID') ?? '';
+    const pKey = this.configService.get<string>('EPAYCO_P_KEY') ?? '';
+    const reference = String(payload['x_id_invoice'] ?? payload['x_extra1'] ?? '').trim();
+    const transactionId = payload['x_transaction_id'] ? String(payload['x_transaction_id']) : undefined;
+    const epaycoRef = payload['x_ref_payco'] ? String(payload['x_ref_payco']) : undefined;
+    const amount = this.toNumber(payload['x_amount']);
+    const currency = payload['x_currency_code'] ? String(payload['x_currency_code']) : undefined;
+    const signature = String(payload['x_signature'] ?? '').toLowerCase();
+    const expected = createHash('sha256')
+      .update(`${custId}^${pKey}^${payload['x_ref_payco'] ?? ''}^${payload['x_transaction_id'] ?? ''}^${payload['x_amount'] ?? ''}^${payload['x_currency_code'] ?? ''}`)
+      .digest('hex')
+      .toLowerCase();
+
+    const status = this.mapStatus(String(payload['x_cod_response'] ?? payload['x_response'] ?? '').trim());
+    const signatureValid = Boolean(signature) && signature === expected;
+
+    if (!signatureValid) {
+      this.logger.warn(
+        `Invalid ePayco signature reference=${reference || 'n/a'} refPayco=${epaycoRef ?? 'n/a'} tx=${transactionId ?? 'n/a'} hasSignature=${Boolean(signature)}`,
+      );
+    }
 
     return {
       gateway: 'EPAYCO',
-      reference: invoice || refPayco,
-      invoice: invoice || undefined,
-      epaycoRef: refPayco || undefined,
+      reference,
+      invoice: payload['x_id_invoice'] ? String(payload['x_id_invoice']) : undefined,
+      epaycoRef,
       transactionId,
-      status: this.normalizeStatus(codResponse, response),
-      signatureValid,
-      amount: amountRaw !== '' && Number.isFinite(Number(amountRaw)) ? Number(amountRaw) : undefined,
-      amountRaw: amountRaw || undefined,
+      status,
+      amount,
       currency,
-      reason: responseText || response || undefined,
-      raw: body,
+      signatureValid,
+      raw: payload,
     };
   }
 
-  buildSignature(custId: string, pKey: string, refPayco: string, transactionId: string, amount: string, currency: string): string {
-    // Official ePayco formula: SHA256(p_cust_id_cliente^p_key^x_ref_payco^x_transaction_id^x_amount^x_currency_code)
-    const payload = [custId, pKey, refPayco, transactionId, amount, currency].join('^');
-    return createHash('sha256').update(payload).digest('hex');
+  private mapStatus(code: string): PaymentConfirmationResult['status'] {
+    switch (code) {
+      case '1':
+        return 'APPROVED';
+      case '2':
+      case '4':
+        return 'REJECTED';
+      case '3':
+        return 'PENDING';
+      default:
+        return 'FAILED';
+    }
   }
 
-  private normalizeStatus(codResponse: string, response: string): PaymentConfirmationResult['status'] {
-    const code = codResponse.trim();
-    if (code === '1') return 'APPROVED';
-    if (code === '2') return 'REJECTED';
-    if (code === '3') return 'PENDING';
-    if (code === '4') return 'FAILED';
-
-    const state = response.trim().toLowerCase();
-    if (['aceptada', 'aprobada', 'approved', '1'].includes(state)) return 'APPROVED';
-    if (['rechazada', 'rejected', '2'].includes(state)) return 'REJECTED';
-    if (['pendiente', 'pending', '3'].includes(state)) return 'PENDING';
-    if (['fallida', 'failed', '4'].includes(state)) return 'FAILED';
-    return 'UNKNOWN';
-  }
-
-  private safeEqual(expected: string, received: string): boolean {
-    if (!expected || !received) return false;
-    const a = Buffer.from(expected, 'utf8');
-    const b = Buffer.from(received, 'utf8');
-    if (a.length !== b.length) return false;
-    return timingSafeEqual(a, b);
-  }
-
-  private asString(value: unknown): string {
-    if (value === undefined || value === null) return '';
-    return String(value).trim();
+  private toNumber(value: unknown): number | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
   }
 }

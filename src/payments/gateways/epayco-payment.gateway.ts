@@ -1,4 +1,4 @@
-﻿import { Injectable } from '@nestjs/common';
+﻿import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PaymentGateway } from '../ports/payment-gateway.port';
 import {
@@ -8,6 +8,8 @@ import {
 
 @Injectable()
 export class EpaycoPaymentGateway implements PaymentGateway {
+  private readonly logger = new Logger(EpaycoPaymentGateway.name);
+
   constructor(
     private readonly configService: ConfigService,
   ) {}
@@ -45,6 +47,10 @@ export class EpaycoPaymentGateway implements PaymentGateway {
     };
     if (responseUrl) checkout.response = responseUrl;
     if (confirmationUrl) checkout.confirmation = confirmationUrl;
+
+    this.logger.log(
+      `Payment initiated ticketId=${input.ticketId} reference=${reference} amount=${amount} ${input.currency} test=${test} hasConfirmation=${Boolean(confirmationUrl)} hasResponse=${Boolean(responseUrl)}`,
+    );
 
     return {
       gateway: 'EPAYCO',

@@ -3750,6 +3750,299 @@
           }
         }
       ]
+    },
+    {
+      "name": "GC-10 - Fan payment methods",
+      "item": [
+        {
+          "name": "C1 - Registrar método fan inexistente (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": 999999,\n  \"paymentMethodId\": \"{{cardPaymentMethodId}}\",\n  \"alias\": \"Tarjeta\",\n  \"reference\": \"1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "C2/C3/C7/C10 - Registrar método CARD",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"paymentMethodId\": \"{{cardPaymentMethodId}}\",\n  \"alias\": \"Visa personal\",\n  \"reference\": \"1234\",\n  \"active\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "C2 - Registrar segundo método PSE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"paymentMethodId\": \"{{psePaymentMethodId}}\",\n  \"alias\": \"Mi banco\",\n  \"reference\": \"Bancolombia\"\n}"
+            }
+          }
+        },
+        {
+          "name": "C4 - Listar métodos por fan (ruta)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/fans/{{fanId}}/payment-methods"
+          }
+        },
+        {
+          "name": "C4 - Listar métodos por fan (query)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods?fanId={{fanId}}"
+          }
+        },
+        {
+          "name": "C5/C10 - Actualizar método",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods/{{fanPaymentMethodId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"paymentMethodId\": \"{{cardPaymentMethodId}}\",\n  \"alias\": \"Visa principal\",\n  \"reference\": \"5678\",\n  \"active\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "C7 - CARD referencia inválida (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"paymentMethodId\": \"{{cardPaymentMethodId}}\",\n  \"alias\": \"Mala\",\n  \"reference\": \"12A4\"\n}"
+            }
+          }
+        },
+        {
+          "name": "C7 - PSE referencia vacía (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"paymentMethodId\": \"{{psePaymentMethodId}}\",\n  \"alias\": \"Banco\",\n  \"reference\": \"   \"\n}"
+            }
+          }
+        },
+        {
+          "name": "C7 - Duplicado fan+método+referencia (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"paymentMethodId\": \"{{cardPaymentMethodId}}\",\n  \"alias\": \"Visa personal\",\n  \"reference\": \"1234\",\n  \"active\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "C6 - Desactivar método",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods/{{fanPaymentMethodId}}/deactivate"
+          }
+        },
+        {
+          "name": "C8 - Comprar con método de otro fan (rechazo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"matchId\": \"{{matchId}}\",\n  \"seatingZoneId\": \"{{seatingZoneId}}\",\n  \"fanPaymentMethodId\": \"{{otherFanPaymentMethodId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "C8 - Comprar con método inactivo (rechazo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanId}}\",\n  \"matchId\": \"{{matchId}}\",\n  \"seatingZoneId\": \"{{seatingZoneId}}\",\n  \"fanPaymentMethodId\": \"{{fanPaymentMethodId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "C9/C6 - DELETE método usado por operación (409, no borra ticket)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods/{{usedFanPaymentMethodId}}"
+          }
+        },
+        {
+          "name": "C9 - Verificar ticket sigue existiendo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/tickets/{{ticketId}}"
+          }
+        },
+        {
+          "name": "C6 - DELETE método sin restricciones (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods/{{unusedFanPaymentMethodId}}"
+          }
+        },
+        {
+          "name": "C1/C6 - Registrar método con fan inactivo (rechazo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/fan-payment-methods",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fanId\": \"{{fanIdInactive}}\",\n  \"paymentMethodId\": \"{{cardPaymentMethodId}}\",\n  \"alias\": \"Tarjeta\",\n  \"reference\": \"9999\"\n}"
+            }
+          }
+        }
+      ]
     }
   ],
   "auth": {
