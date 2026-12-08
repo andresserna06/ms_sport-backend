@@ -21,6 +21,8 @@ describe('FansService', () => {
     repository = {
       findAll: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
+      findByUserId: jest.fn(),
+      findActiveUserIds: jest.fn(),
       save: jest.fn(async (entity: Fan) =>
         Object.assign(entity, { id: entity.id ?? 1 }),
       ),

@@ -6,6 +6,7 @@ export const FAN_PAYMENT_METHODS_REPOSITORY = Symbol(
 
 export interface FanPaymentMethodRepository {
   findAll(): Promise<FanPaymentMethod[]>;
+  findByFanId(fanId: number): Promise<FanPaymentMethod[]>;
   findById(id: number): Promise<FanPaymentMethod | null>;
   // Throws DuplicateRecordError or MissingReferenceError (see common/persistence).
   save(entity: FanPaymentMethod): Promise<FanPaymentMethod>;

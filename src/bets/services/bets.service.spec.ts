@@ -1,166 +1,276 @@
-import { ApplicationException } from '../../exception/application.exception';
 import { ErrorCase } from '../../exception/error-case.enum';
-import {
-  DuplicateRecordError,
-  MissingReferenceError,
-  RecordInUseError,
-} from '../../common/persistence/database-errors';
-import { FansService } from '../../fans/services/fans.service';
-import { FanPaymentMethodsService } from '../../fan-payment-methods/services/fan-payment-methods.service';
+import type { AuthenticatedUser } from '../../authentication/interfaces/authenticated-user.interface';
+import { MatchStatus } from '../../matches/entities/match.entity';
 import { Bet } from '../entities/bet.entity';
+import { BetSelection } from '../entities/bet-selection.enum';
+import { BetStatus } from '../entities/bet-status.enum';
 import { BetMapper } from '../mappers/bet.mapper';
-import type { BetRepository } from '../repositories/bet.repository';
 import { BetsService } from './bets.service';
 
-const dto = { fanId: 1, matchId: 1, fanPaymentMethodId: 1, amount: 10.5 };
-
 describe('BetsService', () => {
-  let repository: jest.Mocked<BetRepository>;
+  const user: AuthenticatedUser = {
+    id: 11,
+    email: 'fan@test.com',
+    name: 'Fan',
+    roles: ['AFICIONADO'],
+  };
+  const fan = { id: 5, userId: 11, active: true };
+
+  let repository: {
+    findAll: jest.Mock;
+    findById: jest.Mock;
+    save: jest.Mock;
+    settleIfPending: jest.Mock;
+  };
+  let matchOddsService: {
+    getOddsForNewBet: jest.Mock;
+    assertAcceptingBets: jest.Mock;
+    assertMatchExists: jest.Mock;
+  };
+  let fanPaymentMethodsService: { findOne: jest.Mock; findByFanId: jest.Mock };
+  let fansService: { findByUserId: jest.Mock };
+  let notifier: { notifyBetPlaced: jest.Mock; notifyBetSettled: jest.Mock };
   let service: BetsService;
-  let fansService: { findOne: jest.Mock };
-  let fanPaymentMethodsService: jest.Mocked<
-    Pick<FanPaymentMethodsService, 'findOne'>
-  >;
+
+  const storedBet = (overrides: Partial<Bet> = {}): Bet =>
+    Object.assign(new Bet(), {
+      id: 1,
+      fanId: fan.id,
+      matchId: 20,
+      fanPaymentMethodId: 3,
+      selection: BetSelection.HOME_WIN,
+      odds: 2,
+      amount: 5000,
+      status: BetStatus.PENDING,
+      payoutAmount: null,
+      placedAt: new Date(),
+      updatedAt: new Date(),
+      cancelledAt: null,
+      settledAt: null,
+      match: {
+        id: 20,
+        status: MatchStatus.SCHEDULED,
+        scheduledAt: new Date(),
+        homeTeam: { name: 'A' },
+        awayTeam: { name: 'B' },
+      },
+      fanPaymentMethod: { alias: 'Visa', paymentMethod: { type: 'CARD' } },
+      ...overrides,
+    });
+
+  const placeDto = {
+    matchId: 20,
+    selection: BetSelection.HOME_WIN,
+    amount: 5000,
+    fanPaymentMethodId: 3,
+  };
 
   beforeEach(() => {
     repository = {
       findAll: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
-      save: jest.fn(async (entity: Bet) =>
-        Object.assign(entity, {
-          id: entity.id ?? 1,
-          placedAt: new Date('2027-01-01T10:00:00.000Z'),
-        }),
-      ),
-      remove: jest.fn().mockResolvedValue(undefined),
+      save: jest.fn(async (bet: Bet) => storedBet({ ...bet, id: 1 })),
+      settleIfPending: jest.fn(),
     };
-    fansService = { findOne: jest.fn().mockResolvedValue({ id: 1, active: true }) };
+    matchOddsService = {
+      getOddsForNewBet: jest.fn().mockResolvedValue(2.5),
+      assertAcceptingBets: jest.fn().mockResolvedValue(undefined),
+      assertMatchExists: jest.fn().mockResolvedValue(undefined),
+    };
     fanPaymentMethodsService = {
-      findOne: jest.fn().mockResolvedValue({
-        id: 1,
-        fanId: 1,
-        paymentMethodId: 1,
-        alias: null,
-      }),
+      findOne: jest
+        .fn()
+        .mockResolvedValue({ id: 3, fanId: fan.id, active: true }),
+      findByFanId: jest.fn(),
+    };
+    fansService = { findByUserId: jest.fn().mockResolvedValue(fan) };
+    notifier = {
+      notifyBetPlaced: jest.fn().mockResolvedValue(undefined),
+      notifyBetSettled: jest.fn(),
     };
     service = new BetsService(
-      repository,
+      repository as never,
       new BetMapper(),
-      fanPaymentMethodsService as unknown as FanPaymentMethodsService,
-      fansService as unknown as FansService,
+      matchOddsService as never,
+      fanPaymentMethodsService as never,
+      fansService as never,
+      notifier,
     );
   });
 
-  it('answers 409 when the fan is inactive', async () => {
-    fansService.findOne.mockResolvedValue({ id: 1, active: false });
+  describe('place', () => {
+    it('places a PENDING bet for the fan of the token with the server odds (C5, C6, C11)', async () => {
+      const result = await service.place(user, placeDto);
 
-    await expect(service.create(dto)).rejects.toMatchObject({
-      errorCase: ErrorCase.INVALID_STATE,
-    });
-    expect(repository.save).not.toHaveBeenCalled();
-  });
-
-  it('answers 409 when the payment method belongs to another fan', async () => {
-    fanPaymentMethodsService.findOne.mockResolvedValue({
-      id: 1,
-      fanId: 2,
-      paymentMethodId: 1,
-      alias: null,
+      const saved: Bet = repository.save.mock.calls[0][0];
+      expect(saved.fanId).toBe(fan.id);
+      expect(saved.odds).toBe(2.5);
+      expect(saved.status).toBe(BetStatus.PENDING);
+      expect(result.status).toBe(BetStatus.PENDING);
+      expect(result.potentialPayout).toBe(12500);
+      expect(notifier.notifyBetPlaced).toHaveBeenCalledWith(
+        expect.objectContaining({ email: user.email, betId: 1 }),
+      );
     });
 
-    await expect(service.create(dto)).rejects.toMatchObject({
-      errorCase: ErrorCase.INVALID_STATE,
-    });
-    expect(repository.save).not.toHaveBeenCalled();
-  });
-
-  it('answers 409 on update when the payment method belongs to another fan', async () => {
-    repository.findById.mockResolvedValue(existing());
-    fanPaymentMethodsService.findOne.mockResolvedValue({
-      id: 1,
-      fanId: 2,
-      paymentMethodId: 1,
-      alias: null,
+    it('rejects a user without a fan profile with FORBIDDEN (C1)', async () => {
+      fansService.findByUserId.mockResolvedValue(null);
+      await expect(service.place(user, placeDto)).rejects.toMatchObject({
+        errorCase: ErrorCase.FORBIDDEN,
+      });
+      expect(repository.save).not.toHaveBeenCalled();
     });
 
-    await expect(service.update(4, dto)).rejects.toMatchObject({
-      errorCase: ErrorCase.INVALID_STATE,
-    });
-    expect(repository.save).not.toHaveBeenCalled();
-  });
-
-  const existing = () =>
-    Object.assign(new BetMapper().toEntity(dto), {
-      id: 4,
-      placedAt: new Date('2027-01-01T10:00:00.000Z'),
+    it('rejects an inactive fan', async () => {
+      fansService.findByUserId.mockResolvedValue({ ...fan, active: false });
+      await expect(service.place(user, placeDto)).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_STATE,
+      });
     });
 
-  it('creates a record', async () => {
-    await expect(service.create(dto)).resolves.toMatchObject({ id: 1 });
-    expect(repository.save).toHaveBeenCalled();
-  });
-
-  it('answers 409 when a unique value is repeated', async () => {
-    repository.save.mockRejectedValue(new DuplicateRecordError());
-
-    await expect(service.create(dto)).rejects.toMatchObject({
-      errorCase: ErrorCase.ALREADY_EXISTS,
+    it('rejects a payment method of another fan (C8)', async () => {
+      fanPaymentMethodsService.findOne.mockResolvedValue({
+        id: 3,
+        fanId: 99,
+        active: true,
+      });
+      await expect(service.place(user, placeDto)).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_STATE,
+        message: 'El método de pago no pertenece al aficionado',
+      });
     });
-  });
 
-  it('answers 404 naming the missing reference', async () => {
-    repository.save.mockRejectedValue(new MissingReferenceError('FK_bets_fan'));
-
-    await expect(service.create(dto)).rejects.toMatchObject({
-      errorCase: ErrorCase.NOT_FOUND,
-      message: 'No existe el aficionado',
+    it('rejects an inactive payment method (R7)', async () => {
+      fanPaymentMethodsService.findOne.mockResolvedValue({
+        id: 3,
+        fanId: fan.id,
+        active: false,
+      });
+      await expect(service.place(user, placeDto)).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_STATE,
+        message: 'El método de pago está inactivo',
+      });
     });
-  });
 
-  it('lists the records', async () => {
-    repository.findAll.mockResolvedValue([existing()]);
+    it('rejects an amount out of the limits (C9)', async () => {
+      await expect(
+        service.place(user, { ...placeDto, amount: 10 }),
+      ).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_OPERATION });
+    });
 
-    await expect(service.findAll()).resolves.toHaveLength(1);
-  });
+    it('does not save when the match does not accept bets (C10)', async () => {
+      matchOddsService.getOddsForNewBet.mockRejectedValue(new Error('closed'));
+      await expect(service.place(user, placeDto)).rejects.toThrow('closed');
+      expect(repository.save).not.toHaveBeenCalled();
+    });
 
-  it('answers 404 for an unknown id', async () => {
-    repository.findById.mockResolvedValue(null);
-
-    await expect(service.findOne(9)).rejects.toBeInstanceOf(
-      ApplicationException,
-    );
-    await expect(service.findOne(9)).rejects.toMatchObject({
-      errorCase: ErrorCase.NOT_FOUND,
-      message: 'No existe la apuesta con id 9',
+    it('still answers when the notification fails (R19)', async () => {
+      notifier.notifyBetPlaced.mockRejectedValue(new Error('down'));
+      await expect(service.place(user, placeDto)).resolves.toBeDefined();
     });
   });
 
-  it('updates a record', async () => {
-    repository.findById.mockResolvedValue(existing());
+  describe('own bets', () => {
+    it('lists only the bets of the fan of the token (C12)', async () => {
+      await service.findMine(user, BetStatus.WON);
+      expect(repository.findAll).toHaveBeenCalledWith({
+        fanId: fan.id,
+        status: BetStatus.WON,
+      });
+    });
 
-    await expect(service.update(4, dto)).resolves.toMatchObject({ id: 4 });
-  });
-
-  it('removes a record', async () => {
-    repository.findById.mockResolvedValue(existing());
-
-    await expect(service.remove(4)).resolves.toBeUndefined();
-    expect(repository.remove).toHaveBeenCalled();
-  });
-
-  it('answers 409 when the record is still referenced', async () => {
-    repository.findById.mockResolvedValue(existing());
-    repository.remove.mockRejectedValue(new RecordInUseError());
-
-    await expect(service.remove(4)).rejects.toMatchObject({
-      errorCase: ErrorCase.INVALID_STATE,
+    it('answers 404 for a bet of another fan (R18)', async () => {
+      repository.findById.mockResolvedValue(storedBet({ fanId: 99 }));
+      await expect(service.findMineOne(user, 1)).rejects.toMatchObject({
+        errorCase: ErrorCase.NOT_FOUND,
+      });
     });
   });
 
-  it('rethrows unexpected errors', async () => {
-    repository.findById.mockResolvedValue(existing());
-    repository.remove.mockRejectedValue(new Error('boom'));
+  describe('update', () => {
+    it('changes only the amount and the payment method (P7)', async () => {
+      repository.findById.mockResolvedValue(storedBet());
+      await service.update(user, 1, { amount: 8000 });
+      const saved: Bet = repository.save.mock.calls[0][0];
+      expect(saved.amount).toBe(8000);
+      expect(saved.odds).toBe(2);
+      expect(saved.selection).toBe(BetSelection.HOME_WIN);
+      expect(saved.match).toBeUndefined();
+    });
 
-    await expect(service.remove(4)).rejects.toThrow('boom');
+    it('rejects changes once the match started (C14)', async () => {
+      repository.findById.mockResolvedValue(storedBet());
+      matchOddsService.assertAcceptingBets.mockRejectedValue(
+        new Error('started'),
+      );
+      await expect(service.update(user, 1, { amount: 8000 })).rejects.toThrow(
+        'started',
+      );
+      expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects changes to a bet that is not PENDING', async () => {
+      repository.findById.mockResolvedValue(
+        storedBet({ status: BetStatus.WON }),
+      );
+      await expect(
+        service.update(user, 1, { amount: 8000 }),
+      ).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_STATE,
+      });
+    });
+  });
+
+  describe('cancel', () => {
+    it('cancels a PENDING bet while the match accepts bets (C15)', async () => {
+      repository.findById.mockResolvedValue(storedBet());
+      await service.cancel(user, 1);
+      const saved: Bet = repository.save.mock.calls[0][0];
+      expect(saved.status).toBe(BetStatus.CANCELLED);
+      expect(saved.cancelledAt).toBeInstanceOf(Date);
+      expect(saved.payoutAmount).toBeNull();
+    });
+
+    it('rejects cancelling an already cancelled bet', async () => {
+      repository.findById.mockResolvedValue(
+        storedBet({ status: BetStatus.CANCELLED }),
+      );
+      await expect(service.cancel(user, 1)).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_STATE,
+      });
+    });
+  });
+
+  it('returns only the active payment methods without reference (C7)', async () => {
+    fanPaymentMethodsService.findByFanId.mockResolvedValue([
+      {
+        id: 1,
+        fanId: 5,
+        paymentMethodId: 10,
+        alias: 'Visa',
+        reference: '4111',
+        active: true,
+      },
+      {
+        id: 2,
+        fanId: 5,
+        paymentMethodId: 11,
+        alias: 'PSE',
+        reference: '99',
+        active: false,
+      },
+    ]);
+    await expect(service.findMyPaymentMethods(user)).resolves.toEqual([
+      { id: 1, alias: 'Visa', paymentMethodId: 10 },
+    ]);
+  });
+
+  it('lists the bets of a match for the admin after checking it exists (C13)', async () => {
+    await service.findByMatch(20);
+    expect(matchOddsService.assertMatchExists).toHaveBeenCalledWith(20);
+    expect(repository.findAll).toHaveBeenCalledWith({
+      matchId: 20,
+      status: undefined,
+    });
   });
 });

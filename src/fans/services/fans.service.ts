@@ -57,6 +57,19 @@ export class FansService {
     return this.mapper.toResponseDto(await this.getOrFail(id));
   }
 
+  // Fan profile of an ms_security user, or null when the user is not a fan.
+  // Used by other modules (e.g. bets) to identify the fan from the token.
+  async findByUserId(userId: number): Promise<FanResponseDto | null> {
+    const fan = await this.repository.findByUserId(userId);
+    return fan ? this.mapper.toResponseDto(fan) : null;
+  }
+
+  // Ids of ms_security users (among `userIds`) that have an active fan profile.
+  // Used by other modules (e.g. chat) to know who is a fan.
+  async findActiveUserIds(userIds: number[]): Promise<number[]> {
+    return this.repository.findActiveUserIds(userIds);
+  }
+
   async update(id: number, dto: UpdateFanDto): Promise<FanResponseDto> {
     const entity = await this.getOrFail(id);
     const saved = await this.save(this.mapper.replaceEntity(entity, dto));

@@ -30,6 +30,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { ScoringEventsModule } from './scoring-events/scoring-events.module';
 import { RegistrationsModule } from './registrations/registrations.module';
 import { AuthorizationModule } from './authorization/authorization.module';
+import { ChatModule } from './chat/chat.module';
 import { RemotePermissionGuard } from './authorization/guards/remote-permission.guard';
 
 @Module({
@@ -78,6 +79,7 @@ import { RemotePermissionGuard } from './authorization/guards/remote-permission.
     BetsModule,
     BallsModule,
     SpatialPositionsModule,
+    ChatModule,
   ],
   providers: [
     {

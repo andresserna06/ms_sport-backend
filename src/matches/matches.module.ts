@@ -1,4 +1,5 @@
 import { forwardRef, Module } from '@nestjs/common';
+import { BetsModule } from '../bets/bets.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PhasesModule } from '../phases/base/phases.module';
@@ -27,6 +28,7 @@ import { MatchTypeOrmRepository } from './repositories/matches.typeorm.repositor
     NotificationsModule,
     VenuesModule,
     TournamentVenuesModule,
+    BetsModule,
   ],
   controllers: [MatchesController, PhaseMatchesController],
   providers: [
