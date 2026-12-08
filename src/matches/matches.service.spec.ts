@@ -1,4 +1,4 @@
-﻿import { ApplicationException } from '../exception/application.exception';
+import { ApplicationException } from '../exception/application.exception';
 import { ErrorCase } from '../exception/error-case.enum';
 import { MatchStatus } from './entities/match.entity';
 import { MatchesService } from './matches.service';

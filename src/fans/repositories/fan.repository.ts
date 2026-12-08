@@ -1,4 +1,4 @@
-﻿import { Fan } from '../entities/fan.entity';
+import { Fan } from '../entities/fan.entity';
 
 export const FANS_REPOSITORY = Symbol('FANS_REPOSITORY');
 
