@@ -6,6 +6,8 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseIntPipe,
   Post,
   Put,
 } from '@nestjs/common';
@@ -30,6 +32,11 @@ export class FansController {
   @Get()
   findAll() {
     return this.service.findAll();
+  }
+
+  @Get('by-user/:userId')
+  findByUserId(@Param('userId', ParseIntPipe) userId: number) {
+    return this.service.findByUserId(userId);
   }
 
   @Get(':id')

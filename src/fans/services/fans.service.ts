@@ -57,6 +57,17 @@ export class FansService {
     return this.mapper.toResponseDto(await this.getOrFail(id));
   }
 
+  async findByUserId(userId: number): Promise<FanResponseDto> {
+    const entity = await this.repository.findByUserId(userId);
+    if (!entity) {
+      throw new ApplicationException(
+        ErrorCase.NOT_FOUND,
+        `No existe un aficionado asociado al usuario ${userId}`,
+      );
+    }
+    return this.mapper.toResponseDto(entity);
+  }
+
   async update(id: number, dto: UpdateFanDto): Promise<FanResponseDto> {
     const entity = await this.getOrFail(id);
     const saved = await this.save(this.mapper.replaceEntity(entity, dto));
