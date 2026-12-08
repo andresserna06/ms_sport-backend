@@ -184,7 +184,7 @@ def main():
     parser.add_argument("--base-url", default="http://localhost:3001", help="URL base de ms_sports")
     parser.add_argument("--match-id", type=int, default=None, help="ID del partido (si se omite, escucha automáticamente al frontend)")
     parser.add_argument("--token", default=None, help="Token JWT Bearer (solo requerido en modo HTTP manual)")
-    parser.add_argument("--interval", type=float, default=1.0, help="Segundos entre cada envío de coordenadas")
+    parser.add_argument("--interval", type=float, default=0.5, help="Segundos entre cada envío de coordenadas")
     parser.add_argument("--iterations", type=int, default=0, help="Cantidad de ciclos en modo manual (0 = infinito)")
     args = parser.parse_args()
 
