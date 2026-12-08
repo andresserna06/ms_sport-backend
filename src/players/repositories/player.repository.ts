@@ -13,6 +13,8 @@ export interface PlayerRepository {
   findById(id: number): Promise<Player | null>;
   existsByDocument(document: string, excludeId?: number): Promise<boolean>;
   existsByUserId(userId: number, excludeId?: number): Promise<boolean>;
+  // Ids (of ms_security users) among `userIds` that have an active player profile.
+  findActiveUserIds(userIds: number[]): Promise<number[]>;
   save(player: Player): Promise<Player>;
   remove(player: Player): Promise<void>;
 }

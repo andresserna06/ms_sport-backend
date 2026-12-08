@@ -1,38 +1,42 @@
 import { Injectable } from '@nestjs/common';
-import { CreateBetDto } from '../dtos/create-bet.dto';
 import { BetResponseDto } from '../dtos/bet-response.dto';
-import { UpdateBetDto } from '../dtos/update-bet.dto';
 import { Bet } from '../entities/bet.entity';
+import { calculatePayout } from '../domain/bet-settlement.rules';
 
-// Strings arrive already trimmed: the DTO does it (class-transformer).
+// Expects the bet loaded with match (teams) and fanPaymentMethod (paymentMethod),
+// as the repository does.
 @Injectable()
 export class BetMapper {
-  toEntity(dto: CreateBetDto): Bet {
-    const entity = new Bet();
-    entity.fanId = dto.fanId;
-    entity.matchId = dto.matchId;
-    entity.fanPaymentMethodId = dto.fanPaymentMethodId;
-    entity.amount = dto.amount;
-    return entity;
-  }
-
-  // PUT replaces every editable field.
-  replaceEntity(entity: Bet, dto: UpdateBetDto): Bet {
-    entity.fanId = dto.fanId;
-    entity.matchId = dto.matchId;
-    entity.fanPaymentMethodId = dto.fanPaymentMethodId;
-    entity.amount = dto.amount;
-    return entity;
-  }
-
   toResponseDto(entity: Bet): BetResponseDto {
+    const match = entity.match;
+    const paymentMethod = entity.fanPaymentMethod;
     return {
       id: entity.id,
       fanId: entity.fanId,
-      matchId: entity.matchId,
-      fanPaymentMethodId: entity.fanPaymentMethodId,
+      match: {
+        id: entity.matchId,
+        homeTeamName: match?.homeTeam?.name ?? null,
+        awayTeamName: match?.awayTeam?.name ?? null,
+        scheduledAt: match?.scheduledAt,
+        status: match?.status,
+        homeScore: match?.homeScore ?? null,
+        awayScore: match?.awayScore ?? null,
+      },
+      fanPaymentMethod: {
+        id: entity.fanPaymentMethodId,
+        alias: paymentMethod?.alias,
+        type: paymentMethod?.paymentMethod?.type ?? null,
+      },
+      selection: entity.selection,
+      odds: entity.odds,
       amount: entity.amount,
-      placedAt: entity.placedAt.toISOString(),
+      potentialPayout: calculatePayout(entity.amount, entity.odds),
+      status: entity.status,
+      payoutAmount: entity.payoutAmount ?? null,
+      placedAt: entity.placedAt,
+      updatedAt: entity.updatedAt,
+      cancelledAt: entity.cancelledAt ?? null,
+      settledAt: entity.settledAt ?? null,
     };
   }
 

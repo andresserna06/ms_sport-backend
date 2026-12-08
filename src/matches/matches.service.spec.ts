@@ -1,4 +1,4 @@
-import { ApplicationException } from '../exception/application.exception';
+﻿import { ApplicationException } from '../exception/application.exception';
 import { ErrorCase } from '../exception/error-case.enum';
 import { MatchStatus } from './entities/match.entity';
 import { MatchesService } from './matches.service';
@@ -15,6 +15,7 @@ describe('MatchesService', () => {
   let matchNotifier: any;
   let venuesService: any;
   let tournamentVenuesService: any;
+  let betSettler: any;
 
   const phase = { id: 10, phaseType: 'GROUP', tournament: { id: 1 } };
   const matchEntity = {
@@ -65,6 +66,8 @@ describe('MatchesService', () => {
     venuesService = { findOne: jest.fn().mockResolvedValue({ id: 3, active: true }) };
     tournamentVenuesService = { isVenueAssignedToTournament: jest.fn().mockResolvedValue(true) };
 
+    betSettler = { settleMatch: jest.fn().mockResolvedValue(undefined) };
+
     service = new MatchesService(
       matchesRepository,
       phasesService,
@@ -76,6 +79,7 @@ describe('MatchesService', () => {
       matchNotifier,
       venuesService,
       tournamentVenuesService,
+      betSettler,
     );
   });
 
@@ -176,5 +180,128 @@ describe('MatchesService', () => {
         awayTeamName: 'Team 200',
       }),
     );
+  });
+
+  describe('venue (proposal)', () => {
+    const dto = { scheduledAt: '2030-01-01T10:00:00Z', homeTeamId: 100, awayTeamId: 200, venueId: 3 } as any;
+
+    beforeEach(() => {
+      phasesService.findOneEntity.mockResolvedValue(phase);
+      teamsService.findOneEntity.mockImplementation(async (id: number) => ({ id, active: true }));
+      registrationsService.assertTeamRegisteredInTournament.mockResolvedValue(undefined);
+      groupService.assertTeamBelongsToGroup.mockResolvedValue(undefined);
+      matchesRepository.save.mockResolvedValue({ id: 5 });
+      matchesRepository.findById.mockResolvedValue({ ...matchEntity });
+    });
+
+    it('creates a match with a venue assigned to the tournament', async () => {
+      await expect(service.create(10, dto)).resolves.toMatchObject({ id: 5 });
+      expect(tournamentVenuesService.isVenueAssignedToTournament).toHaveBeenCalledWith(1, 3);
+    });
+
+    it('answers 409 when the venue is not assigned to the tournament', async () => {
+      tournamentVenuesService.isVenueAssignedToTournament.mockResolvedValue(false);
+
+      await expect(service.create(10, dto)).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_STATE });
+      expect(matchesRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when the venue is inactive', async () => {
+      venuesService.findOne.mockResolvedValue({ id: 3, active: false });
+
+      await expect(service.create(10, dto)).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_STATE });
+    });
+
+    it('does not check the venue when none is sent', async () => {
+      await service.create(10, { ...dto, venueId: undefined });
+
+      expect(venuesService.findOne).not.toHaveBeenCalled();
+    });
+  });
+
+  it('starts a scheduled match with assigned teams', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.SCHEDULED });
+    matchesRepository.save.mockImplementation(async (m) => m);
+
+    const result = await service.startMatch(5);
+
+    expect(result).toMatchObject({ id: 5 });
+    expect(matchesRepository.save).toHaveBeenCalledWith(expect.objectContaining({ status: MatchStatus.IN_PROGRESS }));
+  });
+
+  it('rejects start when match is not scheduled', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.IN_PROGRESS });
+
+    await expect(service.startMatch(5)).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_STATE });
+  });
+
+  it('allows updateResult for scheduled and in_progress matches', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.SCHEDULED });
+    matchesRepository.save.mockImplementation(async (m) => m);
+    await expect(service.updateResult(5, 2, 1)).resolves.toBeDefined();
+
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.IN_PROGRESS });
+    await expect(service.updateResult(5, 3, 3)).resolves.toBeDefined();
+  });
+
+  it('rejects updateResult for finished or cancelled matches', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.FINISHED });
+    await expect(service.updateResult(5, 1, 0)).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_STATE });
+
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.CANCELLED });
+    await expect(service.updateResult(5, 1, 0)).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_STATE });
+  });
+
+  it('finishMatch requires in_progress and uses current score when omitted', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.IN_PROGRESS, homeScore: 2, awayScore: 1 });
+    matchesRepository.save.mockImplementation(async (m) => m);
+
+    await service.finishMatch(5);
+
+    expect(matchesRepository.save).toHaveBeenCalledWith(expect.objectContaining({ status: MatchStatus.FINISHED, homeScore: 2, awayScore: 1 }));
+  });
+
+  it('finishMatch uses incoming scores when provided', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.IN_PROGRESS, homeScore: 2, awayScore: 1 });
+    matchesRepository.save.mockImplementation(async (m) => m);
+
+    await service.finishMatch(5, 9, 9);
+
+    expect(matchesRepository.save).toHaveBeenCalledWith(expect.objectContaining({ status: MatchStatus.FINISHED, homeScore: 9, awayScore: 9 }));
+  });
+
+  it('finishMatch settles the bets of the match with the caller token (HU-GC-11 C17)', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.IN_PROGRESS, homeScore: 2, awayScore: 1 });
+    matchesRepository.save.mockImplementation(async (m) => m);
+
+    await service.finishMatch(5, undefined, undefined, 'Bearer admin');
+
+    expect(betSettler.settleMatch).toHaveBeenCalledWith(5, 'Bearer admin');
+  });
+
+  it('finishMatch still finishes the match when the settlement fails', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.IN_PROGRESS, homeScore: 2, awayScore: 1 });
+    matchesRepository.save.mockImplementation(async (m) => m);
+    betSettler.settleMatch.mockRejectedValue(new Error('db down'));
+
+    await expect(service.finishMatch(5)).resolves.toBeDefined();
+    expect(matchesRepository.save).toHaveBeenCalledWith(expect.objectContaining({ status: MatchStatus.FINISHED }));
+  });
+
+  it('cancelMatch cancels a scheduled match and voids its bets (HU-GC-11 C20)', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.SCHEDULED });
+    matchesRepository.save.mockImplementation(async (m) => m);
+
+    await service.cancelMatch(5, 'Bearer admin');
+
+    expect(matchesRepository.save).toHaveBeenCalledWith(expect.objectContaining({ status: MatchStatus.CANCELLED }));
+    expect(betSettler.settleMatch).toHaveBeenCalledWith(5, 'Bearer admin');
+  });
+
+  it('cancelMatch rejects a finished match', async () => {
+    matchesRepository.findById.mockResolvedValue({ ...matchEntity, status: MatchStatus.FINISHED });
+
+    await expect(service.cancelMatch(5)).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_STATE });
+    expect(betSettler.settleMatch).not.toHaveBeenCalled();
   });
 });
