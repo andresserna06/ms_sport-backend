@@ -6,6 +6,8 @@ export interface ChatUserSummary {
   name: string;
   email: string;
   active: boolean;
+  // Profile photo (URL or base64 data URL); null when the user has none.
+  photo: string | null;
 }
 
 // Users live in ms_security. The calls are made with the token of the user

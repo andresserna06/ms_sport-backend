@@ -39,7 +39,13 @@ describe('ConversationMapper', () => {
       mapper.toResponseDto(
         conversation(),
         2,
-        { id: 9, name: 'Ana', email: 'ana@demo.co', active: true },
+        {
+          id: 9,
+          name: 'Ana',
+          email: 'ana@demo.co',
+          active: true,
+          photo: 'https://cdn.demo.co/ana.jpg',
+        },
         ['FAN', 'PLAYER'],
         last,
       ),
@@ -49,6 +55,7 @@ describe('ConversationMapper', () => {
         userId: 9,
         name: 'Ana',
         email: 'ana@demo.co',
+        photo: 'https://cdn.demo.co/ana.jpg',
         profiles: ['FAN', 'PLAYER'],
       },
       lastMessage: {
@@ -75,6 +82,7 @@ describe('ConversationMapper', () => {
       userId: 2,
       name: null,
       email: null,
+      photo: null,
       profiles: [],
     });
     expect(dto.lastMessage).toBeNull();

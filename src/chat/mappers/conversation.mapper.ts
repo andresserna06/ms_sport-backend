@@ -38,6 +38,7 @@ export class ConversationMapper {
         userId: this.otherParticipantId(entity, currentUserId),
         name: participant?.name ?? null,
         email: participant?.email ?? null,
+        photo: participant?.photo ?? null,
         profiles,
       },
       lastMessage: lastMessage

@@ -13,6 +13,7 @@ interface SecurityUserSummaryResponse {
   name?: unknown;
   email?: unknown;
   active?: unknown;
+  photo?: unknown;
 }
 
 // Reads users from ms_security:
@@ -107,6 +108,8 @@ export class HttpChatUserDirectoryClient implements ChatUserDirectory {
       name: typeof data.name === 'string' ? data.name : '',
       email: typeof data.email === 'string' ? data.email : '',
       active: data.active === true,
+      photo:
+        typeof data.photo === 'string' && data.photo.trim() ? data.photo : null,
     };
   }
 }

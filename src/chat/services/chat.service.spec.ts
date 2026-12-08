@@ -30,7 +30,13 @@ describe('ChatService', () => {
     name: 'Yo',
     roles: ['FAN'],
   };
-  const ana = { id: 9, name: 'Ana', email: 'ana@demo.co', active: true };
+  const ana = {
+    id: 9,
+    name: 'Ana',
+    email: 'ana@demo.co',
+    active: true,
+    photo: null,
+  };
 
   const conversation = (overrides: Partial<Conversation> = {}) =>
     Object.assign(new Conversation(), {
@@ -111,6 +117,7 @@ describe('ChatService', () => {
         userId: 9,
         name: 'Ana',
         email: 'ana@demo.co',
+        photo: null,
         profiles: ['PLAYER'],
       });
     });
