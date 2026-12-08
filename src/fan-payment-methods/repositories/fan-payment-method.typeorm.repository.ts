@@ -16,6 +16,10 @@ export class FanPaymentMethodTypeOrmRepository implements FanPaymentMethodReposi
     return this.orm.find({ order: { id: 'ASC' } });
   }
 
+  findByFanId(fanId: number): Promise<FanPaymentMethod[]> {
+    return this.orm.find({ where: { fanId }, order: { id: 'ASC' } });
+  }
+
   findById(id: number): Promise<FanPaymentMethod | null> {
     return this.orm.findOne({ where: { id } });
   }

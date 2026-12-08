@@ -7,18 +7,16 @@ import {
   type Relation,
 } from 'typeorm';
 import { FanPaymentMethod } from '../../fan-payment-methods/entities/fan-payment-method.entity';
+import { PaymentMethodType } from './payment-method-type.enum';
 
 @Entity('payment_methods')
-@Index('UQ_payment_methods_name', ['name'], { unique: true })
+@Index('UQ_payment_methods_type', ['type'], { unique: true })
 export class PaymentMethod {
   @PrimaryGeneratedColumn()
   id!: number;
 
-  @Column({ type: 'varchar', length: 60, name: 'name' })
-  name!: string;
-
-  @Column({ type: 'boolean', default: true })
-  active!: boolean;
+  @Column({ type: 'enum', enum: PaymentMethodType, name: 'type' })
+  type!: PaymentMethodType;
 
   @OneToMany(
     () => FanPaymentMethod,
