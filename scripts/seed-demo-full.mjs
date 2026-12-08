@@ -350,6 +350,12 @@ const demoSports = [
         { name: 'William Tesillo', email: 'william.tesillo@demo-sports.co', document: '1017000103', position: 'Defensa', jerseyNumber: 16 },
         { name: 'Edwin Cardona', email: 'edwin.cardona@demo-sports.co', document: '1017000104', position: 'Mediocampista', jerseyNumber: 8 },
         { name: 'Alfredo Morelos', email: 'alfredo.morelos@demo-sports.co', document: '1017000105', position: 'Delantero', jerseyNumber: 9 },
+        { name: 'Andrés Román', email: 'andres.roman@demo-sports.co', document: '1017000106', position: 'Defensa', jerseyNumber: 6 },
+        { name: 'Álvaro Angulo', email: 'alvaro.angulo@demo-sports.co', document: '1017000107', position: 'Defensa', jerseyNumber: 77 },
+        { name: 'Jorman Campuzano', email: 'jorman.campuzano@demo-sports.co', document: '1017000108', position: 'Mediocampista', jerseyNumber: 21 },
+        { name: 'Sebastián Guzmán', email: 'sebastian.guzman@demo-sports.co', document: '1017000109', position: 'Mediocampista', jerseyNumber: 32 },
+        { name: 'Marino Hinestroza', email: 'marino.hinestroza@demo-sports.co', document: '1017000110', position: 'Delantero', jerseyNumber: 18 },
+        { name: 'Kevin Viveros', email: 'kevin.viveros@demo-sports.co', document: '1017000111', position: 'Delantero', jerseyNumber: 19 },
       ],
     },
     awayTeam: {
@@ -363,6 +369,12 @@ const demoSports = [
         { name: 'Danovis Banguero', email: 'danovis.banguero@demo-sports.co', document: '1017000203', position: 'Defensa', jerseyNumber: 20 },
         { name: 'Daniel Ruiz', email: 'daniel.ruiz@demo-sports.co', document: '1017000204', position: 'Mediocampista', jerseyNumber: 18 },
         { name: 'Leonardo Castro', email: 'leonardo.castro@demo-sports.co', document: '1017000205', position: 'Delantero', jerseyNumber: 23 },
+        { name: 'Juan Pablo Vargas', email: 'juan.vargas@demo-sports.co', document: '1017000206', position: 'Defensa', jerseyNumber: 4 },
+        { name: 'Delvin Alfonzo', email: 'delvin.alfonzo@demo-sports.co', document: '1017000207', position: 'Defensa', jerseyNumber: 22 },
+        { name: 'Stiven Vega', email: 'stiven.vega@demo-sports.co', document: '1017000208', position: 'Mediocampista', jerseyNumber: 28 },
+        { name: 'David Mackalister Silva', email: 'david.silva@demo-sports.co', document: '1017000209', position: 'Mediocampista', jerseyNumber: 14 },
+        { name: 'Jhon Emerson Córdoba', email: 'jhon.cordoba@demo-sports.co', document: '1017000210', position: 'Delantero', jerseyNumber: 15 },
+        { name: 'Santiago Giordana', email: 'santiago.giordana@demo-sports.co', document: '1017000211', position: 'Delantero', jerseyNumber: 32 },
       ],
     },
   },
@@ -515,6 +527,124 @@ for (const block of demoSports) {
     teams: `${block.homeTeam.name} vs ${block.awayTeam.name}`,
     ball: block.ballSerial,
   });
+}
+
+// ---- Complete 11-player rosters for the remaining football teams ----
+const footballSportId = await ensureSport(
+  'Fútbol',
+  'Deporte de equipo con balón jugado con los pies',
+);
+
+const extraFootballTeams = [
+  {
+    name: 'Once Caldas',
+    city: 'Manizales',
+    email: 'contacto@oncecaldas.com.co',
+    foundedYear: 1961,
+    players: [
+      { name: 'James Aguirre', email: 'james.aguirre@demo-sports.co', document: '1017000301', position: 'Portero', jerseyNumber: 12 },
+      { name: 'Juan David Cuesta', email: 'juan.cuesta@demo-sports.co', document: '1017000302', position: 'Defensa', jerseyNumber: 22 },
+      { name: 'Sergio Palacios', email: 'sergio.palacios@demo-sports.co', document: '1017000303', position: 'Defensa', jerseyNumber: 3 },
+      { name: 'Jorge Cardona', email: 'jorge.cardona@demo-sports.co', document: '1017000304', position: 'Defensa', jerseyNumber: 18 },
+      { name: 'Juan Pablo Patiño', email: 'juan.patino@demo-sports.co', document: '1017000305', position: 'Defensa', jerseyNumber: 23 },
+      { name: 'Mateo García', email: 'mateo.garcia@demo-sports.co', document: '1017000306', position: 'Mediocampista', jerseyNumber: 19 },
+      { name: 'Iván Rojas', email: 'ivan.rojas@demo-sports.co', document: '1017000307', position: 'Mediocampista', jerseyNumber: 5 },
+      { name: 'Alejandro García', email: 'alejandro.garcia@demo-sports.co', document: '1017000308', position: 'Mediocampista', jerseyNumber: 20 },
+      { name: 'Lucas Ríos', email: 'lucas.rios@demo-sports.co', document: '1017000309', position: 'Mediocampista', jerseyNumber: 10 },
+      { name: 'Michael Barrios', email: 'michael.barrios@demo-sports.co', document: '1017000310', position: 'Delantero', jerseyNumber: 7 },
+      { name: 'Dayro Moreno', email: 'dayro.moreno@demo-sports.co', document: '1017000311', position: 'Delantero', jerseyNumber: 17 },
+    ],
+  },
+  {
+    name: 'América de Cali',
+    city: 'Cali',
+    email: 'contacto@americadecali.co',
+    foundedYear: 1927,
+    players: [
+      { name: 'Jorge Soto', email: 'jorge.soto@demo-sports.co', document: '1017000401', position: 'Portero', jerseyNumber: 12 },
+      { name: 'Yerson Candelo', email: 'yerson.candelo@demo-sports.co', document: '1017000402', position: 'Defensa', jerseyNumber: 92 },
+      { name: 'Daniel Bocanegra', email: 'daniel.bocanegra@demo-sports.co', document: '1017000403', position: 'Defensa', jerseyNumber: 2 },
+      { name: 'Andrés Mosquera Guardia', email: 'andres.mosquera@demo-sports.co', document: '1017000404', position: 'Defensa', jerseyNumber: 24 },
+      { name: 'Edwin Velasco', email: 'edwin.velasco@demo-sports.co', document: '1017000405', position: 'Defensa', jerseyNumber: 21 },
+      { name: 'Éder Álvarez Balanta', email: 'eder.balanta@demo-sports.co', document: '1017000406', position: 'Mediocampista', jerseyNumber: 28 },
+      { name: 'Franco Leys', email: 'franco.leys@demo-sports.co', document: '1017000407', position: 'Mediocampista', jerseyNumber: 19 },
+      { name: 'Harold Rivera', email: 'harold.rivera@demo-sports.co', document: '1017000408', position: 'Mediocampista', jerseyNumber: 25 },
+      { name: 'Cristian Barrios', email: 'cristian.barrios@demo-sports.co', document: '1017000409', position: 'Delantero', jerseyNumber: 7 },
+      { name: 'Duván Vergara', email: 'duvan.vergara@demo-sports.co', document: '1017000410', position: 'Delantero', jerseyNumber: 11 },
+      { name: 'Rodrigo Holgado', email: 'rodrigo.holgado@demo-sports.co', document: '1017000411', position: 'Delantero', jerseyNumber: 9 },
+    ],
+  },
+  {
+    name: 'Deportivo Cali',
+    city: 'Cali',
+    email: 'contacto@deportivocali.co',
+    foundedYear: 1912,
+    players: [
+      { name: 'Alejandro Rodríguez', email: 'alejandro.rodriguez@demo-sports.co', document: '1017000501', position: 'Portero', jerseyNumber: 1 },
+      { name: 'Jonathan Marulanda', email: 'jonathan.marulanda@demo-sports.co', document: '1017000502', position: 'Defensa', jerseyNumber: 2 },
+      { name: 'José Caldera', email: 'jose.caldera@demo-sports.co', document: '1017000503', position: 'Defensa', jerseyNumber: 4 },
+      { name: 'Francisco Meza', email: 'francisco.meza@demo-sports.co', document: '1017000504', position: 'Defensa', jerseyNumber: 16 },
+      { name: 'Yulián Gómez', email: 'yulian.gomez@demo-sports.co', document: '1017000505', position: 'Defensa', jerseyNumber: 15 },
+      { name: 'Alexander Mejía', email: 'alexander.mejia@demo-sports.co', document: '1017000506', position: 'Mediocampista', jerseyNumber: 13 },
+      { name: 'Rafael Bustamante', email: 'rafael.bustamante@demo-sports.co', document: '1017000507', position: 'Mediocampista', jerseyNumber: 5 },
+      { name: 'Jarlan Barrera', email: 'jarlan.barrera@demo-sports.co', document: '1017000508', position: 'Mediocampista', jerseyNumber: 7 },
+      { name: 'Javier Reina', email: 'javier.reina@demo-sports.co', document: '1017000509', position: 'Mediocampista', jerseyNumber: 10 },
+      { name: 'Anderson Plata', email: 'anderson.plata@demo-sports.co', document: '1017000510', position: 'Delantero', jerseyNumber: 11 },
+      { name: 'Fredy Montero', email: 'fredy.montero@demo-sports.co', document: '1017000511', position: 'Delantero', jerseyNumber: 17 },
+    ],
+  },
+  {
+    name: 'Junior de Barranquilla',
+    city: 'Barranquilla',
+    email: 'contacto@juniorfc.co',
+    foundedYear: 1924,
+    players: [
+      { name: 'Santiago Mele', email: 'santiago.mele@demo-sports.co', document: '1017000601', position: 'Portero', jerseyNumber: 77 },
+      { name: 'Walmer Pacheco', email: 'walmer.pacheco@demo-sports.co', document: '1017000602', position: 'Defensa', jerseyNumber: 21 },
+      { name: 'Emanuel Olivera', email: 'emanuel.olivera@demo-sports.co', document: '1017000603', position: 'Defensa', jerseyNumber: 18 },
+      { name: 'Jermein Peña', email: 'jermein.pena@demo-sports.co', document: '1017000604', position: 'Defensa', jerseyNumber: 28 },
+      { name: 'Gabriel Fuentes', email: 'gabriel.fuentes@demo-sports.co', document: '1017000605', position: 'Defensa', jerseyNumber: 12 },
+      { name: 'Didier Moreno', email: 'didier.moreno@demo-sports.co', document: '1017000606', position: 'Mediocampista', jerseyNumber: 6 },
+      { name: 'Víctor Cantillo', email: 'victor.cantillo@demo-sports.co', document: '1017000607', position: 'Mediocampista', jerseyNumber: 24 },
+      { name: 'Yimmi Chará', email: 'yimmi.chara@demo-sports.co', document: '1017000608', position: 'Mediocampista', jerseyNumber: 8 },
+      { name: 'José Enamorado', email: 'jose.enamorado@demo-sports.co', document: '1017000609', position: 'Delantero', jerseyNumber: 99 },
+      { name: 'Deiber Caicedo', email: 'deiber.caicedo@demo-sports.co', document: '1017000610', position: 'Delantero', jerseyNumber: 20 },
+      { name: 'Carlos Bacca', email: 'carlos.bacca@demo-sports.co', document: '1017000611', position: 'Delantero', jerseyNumber: 70 },
+    ],
+  },
+  {
+    name: 'Independiente Santa Fe',
+    city: 'Bogotá',
+    email: 'contacto@independientesantafe.co',
+    foundedYear: 1941,
+    players: [
+      { name: 'Andrés Mosquera Marmolejo', email: 'marmolejo@demo-sports.co', document: '1017000701', position: 'Portero', jerseyNumber: 1 },
+      { name: 'Elvis Perlaza', email: 'elvis.perlaza@demo-sports.co', document: '1017000702', position: 'Defensa', jerseyNumber: 22 },
+      { name: 'Marcelo Ortiz', email: 'marcelo.ortiz@demo-sports.co', document: '1017000703', position: 'Defensa', jerseyNumber: 19 },
+      { name: 'Julián Millán', email: 'julian.millan@demo-sports.co', document: '1017000704', position: 'Defensa', jerseyNumber: 29 },
+      { name: 'Dairon Mosquera', email: 'dairon.mosquera@demo-sports.co', document: '1017000705', position: 'Defensa', jerseyNumber: 25 },
+      { name: 'Daniel Torres', email: 'daniel.torres@demo-sports.co', document: '1017000706', position: 'Mediocampista', jerseyNumber: 16 },
+      { name: 'Jhojan Torres', email: 'jhojan.torres@demo-sports.co', document: '1017000707', position: 'Mediocampista', jerseyNumber: 20 },
+      { name: 'Juan Pablo Zuluaga', email: 'juan.zuluaga@demo-sports.co', document: '1017000708', position: 'Mediocampista', jerseyNumber: 6 },
+      { name: 'Ómar Albornoz', email: 'omar.albornoz@demo-sports.co', document: '1017000709', position: 'Delantero', jerseyNumber: 27 },
+      { name: 'Harold Santiago Mosquera', email: 'santiago.mosquera@demo-sports.co', document: '1017000710', position: 'Delantero', jerseyNumber: 23 },
+      { name: 'Hugo Rodallega', email: 'hugo.rodallega@demo-sports.co', document: '1017000711', position: 'Delantero', jerseyNumber: 11 },
+    ],
+  },
+];
+
+for (const teamInfo of extraFootballTeams) {
+  const teamId = await ensureTeam(
+    teamInfo.name,
+    teamInfo.city,
+    teamInfo.email,
+    teamInfo.foundedYear,
+  );
+  await ensureTeamSport(teamId, footballSportId);
+  for (const p of teamInfo.players) {
+    const playerId = await ensurePlayer(p);
+    await ensureContract(playerId, teamId);
+  }
 }
 
 await ensureFan('Mateo Hincha Demo', 'mateo.hincha@demo-sports.co');
