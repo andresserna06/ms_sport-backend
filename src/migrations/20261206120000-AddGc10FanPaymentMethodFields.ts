@@ -109,20 +109,25 @@ export class AddGc10FanPaymentMethodFields20261206120000
       );
     }
 
-    await queryRunner.query(
-      `INSERT INTO \`payment_methods\` (\`type\`)
-       SELECT 'CARD'
-       WHERE NOT EXISTS (
-         SELECT 1 FROM \`payment_methods\` WHERE \`type\` = 'CARD'
-       )`,
-    );
-    await queryRunner.query(
-      `INSERT INTO \`payment_methods\` (\`type\`)
-       SELECT 'PSE'
-       WHERE NOT EXISTS (
-         SELECT 1 FROM \`payment_methods\` WHERE \`type\` = 'PSE'
-       )`,
-    );
+    // While the legacy `name` column still exists it is NOT NULL (and unique),
+    // so the catalog rows must fill it too; otherwise an empty table fails with
+    // "Field 'name' doesn't have a default value".
+    for (const type of ['CARD', 'PSE']) {
+      await queryRunner.query(
+        hasName
+          ? `INSERT INTO \`payment_methods\` (\`name\`, \`type\`)
+             SELECT ?, ?
+             WHERE NOT EXISTS (
+               SELECT 1 FROM \`payment_methods\` WHERE \`type\` = ?
+             )`
+          : `INSERT INTO \`payment_methods\` (\`type\`)
+             SELECT ?
+             WHERE NOT EXISTS (
+               SELECT 1 FROM \`payment_methods\` WHERE \`type\` = ?
+             )`,
+        hasName ? [type, type, type] : [type, type],
+      );
+    }
 
     const pending = (await queryRunner.query(
       `SELECT \`id\`, \`type\` FROM \`payment_methods\` WHERE \`type\` IS NULL`,
