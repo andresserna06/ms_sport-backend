@@ -23,6 +23,12 @@ export class RemotePermissionGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const contextType =
+      typeof context.getType === 'function' ? context.getType() : 'http';
+    if (contextType !== 'http') {
+      return true;
+    }
+
     const request = context.switchToHttp().getRequest<Request>();
     if (request.method.toUpperCase() === 'OPTIONS') {
       return true;
