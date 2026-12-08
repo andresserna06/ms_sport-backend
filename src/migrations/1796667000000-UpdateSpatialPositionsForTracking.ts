@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner, TableColumn, TableForeignKey, TableIndex } from 'typeorm';
 
-export class UpdateSpatialPositionsForTracking20261207181000 implements MigrationInterface {
-  name = 'UpdateSpatialPositionsForTracking20261207181000';
+export class UpdateSpatialPositionsForTracking1796667000000 implements MigrationInterface {
+  name = 'UpdateSpatialPositionsForTracking1796667000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const table = await queryRunner.getTable('spatial_positions');

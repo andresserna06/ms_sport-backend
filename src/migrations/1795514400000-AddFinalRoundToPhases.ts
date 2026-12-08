@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner, TableColumn, TableIndex } from 'typeorm';
 
-export class AddFinalRoundToPhases20261123130000 implements MigrationInterface {
-  name = 'AddFinalRoundToPhases20261123130000';
+export class AddFinalRoundToPhases1795514400000 implements MigrationInterface {
+  name = 'AddFinalRoundToPhases1795514400000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const table = await queryRunner.getTable('phases');

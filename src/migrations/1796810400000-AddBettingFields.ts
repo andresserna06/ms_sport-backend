@@ -3,8 +3,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // HU-GC-11: match odds and the betting fields of a bet.
 // Bets created with the previous basic CRUD have no selection or odds: they are
 // kept as VOID (refunded, odds 1.00), as decided in the spec (P11).
-export class AddBettingFields20261209100000 implements MigrationInterface {
-  name = 'AddBettingFields20261209100000';
+export class AddBettingFields1796810400000 implements MigrationInterface {
+  name = 'AddBettingFields1796810400000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

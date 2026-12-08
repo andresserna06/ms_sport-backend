@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 // HU-GH-01: private chat between two users (conversations and messages).
-export class CreateChatTables20261208120000 implements MigrationInterface {
-  name = 'CreateChatTables20261208120000';
+export class CreateChatTables1796731200000 implements MigrationInterface {
+  name = 'CreateChatTables1796731200000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
