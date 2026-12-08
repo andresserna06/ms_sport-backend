@@ -1,9 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddActiveToSeatingZones20261206140000
+export class AddActiveToSeatingZones1796565600000
   implements MigrationInterface
 {
-  name = 'AddActiveToSeatingZones20261206140000';
+  name = 'AddActiveToSeatingZones1796565600000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const hasActive = await queryRunner.hasColumn('seating_zones', 'active');

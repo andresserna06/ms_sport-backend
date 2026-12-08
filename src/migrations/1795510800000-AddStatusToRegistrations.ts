@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 
-export class AddStatusToRegistrations20261123120000 implements MigrationInterface {
-  name = 'AddStatusToRegistrations20261123120000';
+export class AddStatusToRegistrations1795510800000 implements MigrationInterface {
+  name = 'AddStatusToRegistrations1795510800000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const table = await queryRunner.getTable('registrations');

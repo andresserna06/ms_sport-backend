@@ -1,9 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddGe04TicketSalesAndPayments20261206150000
+export class AddGe04TicketSalesAndPayments1796569200000
   implements MigrationInterface
 {
-  name = 'AddGe04TicketSalesAndPayments20261206150000';
+  name = 'AddGe04TicketSalesAndPayments1796569200000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await this.migrateMatches(queryRunner);

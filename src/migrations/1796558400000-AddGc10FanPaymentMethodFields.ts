@@ -1,9 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddGc10FanPaymentMethodFields20261206120000
+export class AddGc10FanPaymentMethodFields1796558400000
   implements MigrationInterface
 {
-  name = 'AddGc10FanPaymentMethodFields20261206120000';
+  name = 'AddGc10FanPaymentMethodFields1796558400000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await this.migrateFanPaymentMethods(queryRunner);

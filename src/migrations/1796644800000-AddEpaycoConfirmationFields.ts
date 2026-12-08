@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddEpaycoConfirmationFields20261207120000 implements MigrationInterface {
-  name = 'AddEpaycoConfirmationFields20261207120000';
+export class AddEpaycoConfirmationFields1796644800000 implements MigrationInterface {
+  name = 'AddEpaycoConfirmationFields1796644800000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const columns: Array<{ name: string; sql: string }> = [
