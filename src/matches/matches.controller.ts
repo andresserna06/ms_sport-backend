@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Query } from '@nestjs/common';
+﻿import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Query } from '@nestjs/common';
 import { UpdateMatchDto } from './dto/update-match.dto';
 import { FindMatchesQueryDto } from './dto/find-matches-query.dto';
 import { MatchesService } from './matches.service';
@@ -15,6 +15,11 @@ export class MatchesController {
   @Patch(':id/start')
   start(@Param('id', ParseIntPipe) id: number) {
     return this.matchesService.startMatch(id);
+  }
+
+  @Patch(':id/cancel')
+  cancel(@Param('id', ParseIntPipe) id: number, @Headers('authorization') authorization: string) {
+    return this.matchesService.cancelMatch(id, authorization);
   }
 
   @Get(':id')

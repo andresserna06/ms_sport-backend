@@ -17,6 +17,10 @@ export class FanTypeOrmRepository implements FanRepository {
     return this.orm.findOne({ where: { id } });
   }
 
+  findByUserId(userId: number): Promise<Fan | null> {
+    return this.orm.findOne({ where: { userId } });
+  }
+
   async findActiveUserIds(userIds: number[]): Promise<number[]> {
     if (userIds.length === 0) return [];
     const fans = await this.orm.find({

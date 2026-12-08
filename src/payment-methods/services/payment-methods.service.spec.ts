@@ -2,15 +2,15 @@ import { ApplicationException } from '../../exception/application.exception';
 import { ErrorCase } from '../../exception/error-case.enum';
 import {
   DuplicateRecordError,
-  MissingReferenceError,
   RecordInUseError,
 } from '../../common/persistence/database-errors';
 import { PaymentMethod } from '../entities/payment-method.entity';
+import { PaymentMethodType } from '../entities/payment-method-type.enum';
 import { PaymentMethodMapper } from '../mappers/payment-method.mapper';
 import type { PaymentMethodRepository } from '../repositories/payment-method.repository';
 import { PaymentMethodsService } from './payment-methods.service';
 
-const dto = { name: 'Valor', active: true };
+const dto = { type: PaymentMethodType.CARD };
 
 describe('PaymentMethodsService', () => {
   let repository: jest.Mocked<PaymentMethodRepository>;
@@ -32,7 +32,7 @@ describe('PaymentMethodsService', () => {
     Object.assign(new PaymentMethodMapper().toEntity(dto), { id: 4 });
 
   it('creates a record', async () => {
-    await expect(service.create(dto)).resolves.toMatchObject({ id: 1 });
+    await expect(service.create(dto)).resolves.toMatchObject({ id: 1, type: PaymentMethodType.CARD });
     expect(repository.save).toHaveBeenCalled();
   });
 
@@ -53,19 +53,19 @@ describe('PaymentMethodsService', () => {
   it('answers 404 for an unknown id', async () => {
     repository.findById.mockResolvedValue(null);
 
-    await expect(service.findOne(9)).rejects.toBeInstanceOf(
-      ApplicationException,
-    );
+    await expect(service.findOne(9)).rejects.toBeInstanceOf(ApplicationException);
     await expect(service.findOne(9)).rejects.toMatchObject({
       errorCase: ErrorCase.NOT_FOUND,
-      message: 'No existe el mÃ©todo de pago con id 9',
+      message: 'No existe el método de pago con id 9',
     });
   });
 
-  it('updates a record', async () => {
+  it('rejects update because type cannot be edited', async () => {
     repository.findById.mockResolvedValue(existing());
 
-    await expect(service.update(4, dto)).resolves.toMatchObject({ id: 4 });
+    await expect(service.update(4, {})).rejects.toMatchObject({
+      errorCase: ErrorCase.INVALID_OPERATION,
+    });
   });
 
   it('removes a record', async () => {
