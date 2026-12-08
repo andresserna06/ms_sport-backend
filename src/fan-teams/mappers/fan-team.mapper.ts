@@ -22,11 +22,31 @@ export class FanTeamMapper {
   }
 
   toResponseDto(entity: FanTeam): FanTeamResponseDto {
-    return {
+    const response: FanTeamResponseDto = {
       id: entity.id,
       fanId: entity.fanId,
       teamId: entity.teamId,
     };
+
+    if (entity.fan) {
+      response.fan = {
+        id: entity.fan.id,
+        userId: entity.fan.userId,
+        active: entity.fan.active,
+      };
+    }
+
+    if (entity.team) {
+      response.team = {
+        id: entity.team.id,
+        name: entity.team.name,
+        city: entity.team.city,
+        active: entity.team.active,
+        logo: entity.team.logo ?? null,
+      };
+    }
+
+    return response;
   }
 
   toResponseDtoList(entities: FanTeam[]): FanTeamResponseDto[] {
