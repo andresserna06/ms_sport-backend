@@ -1,0 +1,69 @@
+# Development mode with hot reload. It is layered on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+# The source code of each repository is mounted into its container; saving a file
+# reloads that service. Windows does not forward file events into containers, so
+# every watcher uses polling.
+
+services:
+  ms-sports:
+    build:
+      target: deps
+    command: npm run start:dev
+    environment:
+      NODE_ENV: development
+      # nest start --watch uses the TypeScript watcher.
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: DynamicPriorityPolling
+    volumes:
+      - ..:/app
+      # Linux node_modules stay inside the container (dist is recreated by
+      # nest start --watch, so it cannot be a volume).
+      - /app/node_modules
+
+  ms-security:
+    build:
+      target: build
+    working_dir: /app
+    # spring-boot:run starts the app with DevTools; the loop recompiles when a
+    # file under src/ changes and DevTools restarts the app with the new classes.
+    command:
+      - sh
+      - -c
+      - |
+        mvn -q -B spring-boot:run &
+        touch /tmp/last-compile
+        while sleep 3; do
+          if [ -n "$$(find src -newer /tmp/last-compile -type f | head -1)" ]; then
+            touch /tmp/last-compile
+            echo "[dev] change detected, recompiling..."
+            mvn -q -B -o compile && echo "[dev] compiled"
+          fi
+        done
+    volumes:
+      - ../../ms_security:/app
+      - /app/target
+
+  ms-notificaciones:
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    volumes:
+      - ../../../Notificaciones/ms_notificaciones:/app
+
+  frontend:
+    build:
+      target: deps
+    command: ["npx", "vite", "--host", "0.0.0.0", "--port", "3000"]
+    environment:
+      VITE_WATCH_POLLING: "true"
+      VITE_URL_BACKEND: http://localhost:8181
+      VITE_URL_SPORTS: http://localhost:3001
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+      VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID:-}
+      VITE_GITHUB_CLIENT_ID: ${VITE_GITHUB_CLIENT_ID:-}
+    volumes:
+      - ../../../Frontend:/app
+      - /app/node_modules
+    # The Vite dev server listens on 3000 (nginx used 80).
+    ports: !override
+      - "3000:3000"

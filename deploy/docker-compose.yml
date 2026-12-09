@@ -1,0 +1,124 @@
+# JPA Sports: the 6 pieces of the system in containers.
+# Run from this folder:  docker compose up --build
+# Expected layout (the 4 repositories side by side):
+#   <root>/Backend/ms_sports          <- this repository (deploy/ lives here)
+#   <root>/Backend/ms_security
+#   <root>/Frontend
+#   <root>/Notificaciones/ms_notificaciones
+name: jpa-sports
+
+services:
+  security-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SECURITY_DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: security_ms_project_db
+      MYSQL_USER: ${SECURITY_DB_USER}
+      MYSQL_PASSWORD: ${SECURITY_DB_PASSWORD}
+    volumes:
+      - security_data:/var/lib/mysql
+      # Only on the first start (empty volume): optional dump of existing data.
+      - ./initdb/security:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${SECURITY_DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  sports-db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SPORTS_DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: sports_db
+      MYSQL_USER: ${SPORTS_DB_USER}
+      MYSQL_PASSWORD: ${SPORTS_DB_PASSWORD}
+    volumes:
+      - sports_data:/var/lib/mysql
+      - ./initdb/sports:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "3308:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${SPORTS_DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  ms-notificaciones:
+    build: ../../../Notificaciones/ms_notificaciones
+    volumes:
+      # credentials.json + token.pickle of the Gmail account (never in the image).
+      - ../../../Notificaciones/ms_notificaciones/credentials:/app/credentials
+    ports:
+      - "8000:8000"
+
+  ms-security:
+    build: ../../ms_security
+    environment:
+      DB_URL: jdbc:mysql://security-db:3306/security_ms_project_db
+      DB_USERNAME: ${SECURITY_DB_USER}
+      DB_PASSWORD: ${SECURITY_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      NOTIFICATIONS_SERVICE_URL: http://ms-notificaciones:8000
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    depends_on:
+      security-db:
+        condition: service_healthy
+      ms-notificaciones:
+        condition: service_started
+    ports:
+      - "8181:8181"
+
+  ms-sports:
+    build: ..
+    environment:
+      PORT: 3001
+      DB_HOST: sports-db
+      DB_PORT: 3306
+      DB_USER: ${SPORTS_DB_USER}
+      DB_PASS: ${SPORTS_DB_PASSWORD}
+      DB_NAME: sports_db
+      DB_MIGRATIONS_RUN: "true"
+      MS_SECURITY: http://ms-security:8181
+      NOTIFICATIONS_SERVICE_URL: http://ms-notificaciones:8000
+      # Payments (GE-04 tickets and HU-GC-11 bets): fake by default.
+      PAYMENT_GATEWAY_PROVIDER: ${PAYMENT_GATEWAY_PROVIDER:-fake}
+      PAYMENT_WEBHOOK_ALLOW_UNSIGNED: ${PAYMENT_WEBHOOK_ALLOW_UNSIGNED:-false}
+      TICKET_PENDING_MINUTES: ${TICKET_PENDING_MINUTES:-15}
+      EPAYCO_TEST: ${EPAYCO_TEST:-true}
+      EPAYCO_PUBLIC_KEY: ${EPAYCO_PUBLIC_KEY:-}
+      EPAYCO_PRIVATE_KEY: ${EPAYCO_PRIVATE_KEY:-}
+      EPAYCO_P_CUST_ID: ${EPAYCO_P_CUST_ID:-}
+      EPAYCO_P_KEY: ${EPAYCO_P_KEY:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      EPAYCO_RESPONSE_URL: ${EPAYCO_RESPONSE_URL:-}
+    depends_on:
+      sports-db:
+        condition: service_healthy
+      ms-security:
+        condition: service_started
+    ports:
+      - "3001:3001"
+
+  frontend:
+    build:
+      context: ../../../Frontend
+      args:
+        # URLs seen by the browser (the published ports of this file).
+        VITE_URL_BACKEND: http://localhost:8181
+        VITE_URL_SPORTS: http://localhost:3001
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID:-}
+        VITE_GITHUB_CLIENT_ID: ${VITE_GITHUB_CLIENT_ID:-}
+    depends_on:
+      - ms-security
+      - ms-sports
+    ports:
+      - "3000:80"
+
+volumes:
+  security_data:
+  sports_data:

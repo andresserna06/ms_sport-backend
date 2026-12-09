@@ -1,0 +1,4 @@
+.env
+# Dumps with real data (users, e-mails, password hashes): never committed.
+initdb/**/*.sql
+initdb/**/*.sql.gz

@@ -50,6 +50,10 @@ import { RemotePermissionGuard } from './authorization/guards/remote-permission.
         entities: [__dirname + '/**/*.entity{.ts,.js}'],
         // Schema changes are applied only through migrations (src/migrations).
         synchronize: false,
+        // Compiled migrations only (dist has .d.ts files too). In Docker they
+        // run on start-up (DB_MIGRATIONS_RUN=true); locally, npm run migration:run.
+        migrations: [__dirname + '/migrations/*.js'],
+        migrationsRun: configService.get<string>('DB_MIGRATIONS_RUN') === 'true',
       }),
     }),
     MatchesModule,
