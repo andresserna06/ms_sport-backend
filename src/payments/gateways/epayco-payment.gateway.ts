@@ -11,7 +11,10 @@ export class EpaycoPaymentGateway implements PaymentGateway {
   constructor(private readonly configService: ConfigService) {}
 
   async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {
-    const reference = `TICKET-${input.ticketId}-${Date.now()}`;
+    // The reference prefix tells the webhook what is being paid (TICKET- or BET-).
+    const isBet = input.purpose === 'BET';
+    const itemId = isBet ? input.betId : input.ticketId;
+    const reference = `${isBet ? 'BET' : 'TICKET'}-${itemId}-${Date.now()}`;
     const test = (this.configService.get<string>('EPAYCO_TEST') ?? 'true').toLowerCase() === 'true';
     const amount = Number(Number(input.amount).toFixed(2));
     const publicKey = (this.configService.get<string>('EPAYCO_PUBLIC_KEY') ?? '').trim();
@@ -45,7 +48,7 @@ export class EpaycoPaymentGateway implements PaymentGateway {
 
       const body: Record<string, unknown> = {
         checkout_version: '2',
-        name: `Ticket deportivo #${input.ticketId}`,
+        name: isBet ? `Apuesta deportiva #${itemId}` : `Ticket deportivo #${input.ticketId}`,
         description: input.description,
         invoice: reference,
         currency: input.currency,
@@ -57,7 +60,7 @@ export class EpaycoPaymentGateway implements PaymentGateway {
         lang: 'ES',
         test,
         extras: {
-          extra1: String(input.ticketId),
+          extra1: String(itemId),
           extra2: String(input.fanId),
           extra3: String(input.fanPaymentMethodId),
         },
@@ -77,7 +80,7 @@ export class EpaycoPaymentGateway implements PaymentGateway {
 
       const checkoutUrl = `https://msecure.epayco.co/v1/transaction/payment.html?transaction=${encodeURIComponent(sessionId)}`;
       this.logger.log(
-        `Payment initiated ticketId=${input.ticketId} reference=${reference} amount=${amount} ${input.currency} test=${test} sessionId=${sessionId} hasConfirmation=${Boolean(confirmationUrl)} hasResponse=${Boolean(responseUrl)}`,
+        `Payment initiated ${isBet ? 'betId' : 'ticketId'}=${itemId} reference=${reference} amount=${amount} ${input.currency} test=${test} sessionId=${sessionId} hasConfirmation=${Boolean(confirmationUrl)} hasResponse=${Boolean(responseUrl)}`,
       );
 
       return {
@@ -89,7 +92,7 @@ export class EpaycoPaymentGateway implements PaymentGateway {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.logger.error(`ePayco session creation failed ticketId=${input.ticketId} reference=${reference}: ${message}`);
+      this.logger.error(`ePayco session creation failed ${isBet ? 'betId' : 'ticketId'}=${itemId} reference=${reference}: ${message}`);
       return {
         gateway: 'EPAYCO',
         reference,

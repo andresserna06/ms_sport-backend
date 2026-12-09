@@ -29,7 +29,8 @@ describe('BetsService', () => {
   };
   let fanPaymentMethodsService: { findOne: jest.Mock; findByFanId: jest.Mock };
   let fansService: { findByUserId: jest.Mock };
-  let notifier: { notifyBetPlaced: jest.Mock; notifyBetSettled: jest.Mock };
+  let paymentMethodsService: { findOne: jest.Mock };
+  let paymentGateway: { initiatePayment: jest.Mock };
   let service: BetsService;
 
   const storedBet = (overrides: Partial<Bet> = {}): Bet =>
@@ -47,6 +48,13 @@ describe('BetsService', () => {
       updatedAt: new Date(),
       cancelledAt: null,
       settledAt: null,
+      fanEmail: user.email,
+      paidAt: new Date(),
+      paymentReference: 'BET-1-100',
+      pendingAmount: null,
+      pendingFanPaymentMethodId: null,
+      adjustmentReference: null,
+      refundedAmount: 0,
       match: {
         id: 20,
         status: MatchStatus.SCHEDULED,
@@ -78,15 +86,25 @@ describe('BetsService', () => {
       assertMatchExists: jest.fn().mockResolvedValue(undefined),
     };
     fanPaymentMethodsService = {
-      findOne: jest
-        .fn()
-        .mockResolvedValue({ id: 3, fanId: fan.id, active: true }),
+      findOne: jest.fn().mockResolvedValue({
+        id: 3,
+        fanId: fan.id,
+        paymentMethodId: 10,
+        active: true,
+      }),
       findByFanId: jest.fn(),
     };
     fansService = { findByUserId: jest.fn().mockResolvedValue(fan) };
-    notifier = {
-      notifyBetPlaced: jest.fn().mockResolvedValue(undefined),
-      notifyBetSettled: jest.fn(),
+    paymentMethodsService = {
+      findOne: jest.fn().mockResolvedValue({ id: 10, type: 'CARD' }),
+    };
+    paymentGateway = {
+      initiatePayment: jest.fn().mockResolvedValue({
+        gateway: 'FAKE',
+        reference: 'FAKE-BET-1-200',
+        status: 'PENDING',
+        checkoutUrl: 'https://fake-payments.local/checkout/bet/1',
+      }),
     };
     service = new BetsService(
       repository as never,
@@ -94,23 +112,50 @@ describe('BetsService', () => {
       matchOddsService as never,
       fanPaymentMethodsService as never,
       fansService as never,
-      notifier,
+      paymentMethodsService as never,
+      paymentGateway,
     );
   });
 
   describe('place', () => {
-    it('places a PENDING bet for the fan of the token with the server odds (C5, C6, C11)', async () => {
+    it('saves the bet AWAITING_PAYMENT with the server odds and returns the checkout (C5, C6, C11)', async () => {
       const result = await service.place(user, placeDto);
 
       const saved: Bet = repository.save.mock.calls[0][0];
       expect(saved.fanId).toBe(fan.id);
       expect(saved.odds).toBe(2.5);
-      expect(saved.status).toBe(BetStatus.PENDING);
-      expect(result.status).toBe(BetStatus.PENDING);
-      expect(result.potentialPayout).toBe(12500);
-      expect(notifier.notifyBetPlaced).toHaveBeenCalledWith(
-        expect.objectContaining({ email: user.email, betId: 1 }),
+      expect(saved.status).toBe(BetStatus.AWAITING_PAYMENT);
+      expect(saved.fanEmail).toBe(user.email);
+      expect(paymentGateway.initiatePayment).toHaveBeenCalledWith(
+        expect.objectContaining({ purpose: 'BET', betId: 1, amount: 5000 }),
       );
+      const withReference: Bet = repository.save.mock.calls[1][0];
+      expect(withReference.paymentReference).toBe('FAKE-BET-1-200');
+      expect(result.potentialPayout).toBe(12500);
+      expect(result.checkout).toMatchObject({
+        reference: 'FAKE-BET-1-200',
+        amount: 5000,
+        checkoutUrl: 'https://fake-payments.local/checkout/bet/1',
+      });
+    });
+
+    it('leaves the bet PAYMENT_FAILED when the checkout cannot start', async () => {
+      paymentGateway.initiatePayment.mockResolvedValue({
+        gateway: 'EPAYCO',
+        reference: 'BET-1-300',
+        status: 'FAILED',
+      });
+      await service.place(user, placeDto);
+      const saved: Bet = repository.save.mock.calls[1][0];
+      expect(saved.status).toBe(BetStatus.PAYMENT_FAILED);
+    });
+
+    it('rejects a payment method that is not a card, as for tickets', async () => {
+      paymentMethodsService.findOne.mockResolvedValue({ id: 10, type: 'PSE' });
+      await expect(service.place(user, placeDto)).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_OPERATION,
+      });
+      expect(repository.save).not.toHaveBeenCalled();
     });
 
     it('rejects a user without a fan profile with FORBIDDEN (C1)', async () => {
@@ -163,10 +208,25 @@ describe('BetsService', () => {
       await expect(service.place(user, placeDto)).rejects.toThrow('closed');
       expect(repository.save).not.toHaveBeenCalled();
     });
+  });
 
-    it('still answers when the notification fails (R19)', async () => {
-      notifier.notifyBetPlaced.mockRejectedValue(new Error('down'));
-      await expect(service.place(user, placeDto)).resolves.toBeDefined();
+  describe('retryPayment', () => {
+    it('opens a new checkout for a rejected payment', async () => {
+      repository.findById.mockResolvedValue(
+        storedBet({ status: BetStatus.PAYMENT_FAILED, paidAt: null }),
+      );
+      const result = await service.retryPayment(user, 1);
+      const saved: Bet = repository.save.mock.calls[0][0];
+      expect(saved.status).toBe(BetStatus.AWAITING_PAYMENT);
+      expect(saved.paymentReference).toBe('FAKE-BET-1-200');
+      expect(result.checkout?.amount).toBe(5000);
+    });
+
+    it('rejects a bet that is already paid', async () => {
+      repository.findById.mockResolvedValue(storedBet());
+      await expect(service.retryPayment(user, 1)).rejects.toMatchObject({
+        errorCase: ErrorCase.INVALID_STATE,
+      });
     });
   });
 
@@ -188,14 +248,55 @@ describe('BetsService', () => {
   });
 
   describe('update', () => {
-    it('changes only the amount and the payment method (P7)', async () => {
+    it('raising a paid bet charges only the difference and keeps the amount until paid', async () => {
       repository.findById.mockResolvedValue(storedBet());
+      const result = await service.update(user, 1, { amount: 8000 });
+      expect(paymentGateway.initiatePayment).toHaveBeenCalledWith(
+        expect.objectContaining({ purpose: 'BET', betId: 1, amount: 3000 }),
+      );
+      const saved: Bet = repository.save.mock.calls[0][0];
+      expect(saved.amount).toBe(5000);
+      expect(saved.pendingAmount).toBe(8000);
+      expect(saved.adjustmentReference).toBe('FAKE-BET-1-200');
+      expect(saved.odds).toBe(2);
+      expect(saved.match).toBeUndefined();
+      expect(result.checkout?.amount).toBe(3000);
+    });
+
+    it('lowering a paid bet applies at once and registers the refund', async () => {
+      repository.findById.mockResolvedValue(storedBet());
+      await service.update(user, 1, { amount: 3000 });
+      const saved: Bet = repository.save.mock.calls[0][0];
+      expect(saved.amount).toBe(3000);
+      expect(saved.refundedAmount).toBe(2000);
+      expect(paymentGateway.initiatePayment).not.toHaveBeenCalled();
+    });
+
+    it('rejects changing only the card of a paid bet', async () => {
+      repository.findById.mockResolvedValue(storedBet());
+      await expect(
+        service.update(user, 1, { fanPaymentMethodId: 4 }),
+      ).rejects.toMatchObject({ errorCase: ErrorCase.INVALID_OPERATION });
+    });
+
+    it('a bet not paid yet gets a new checkout for the new amount', async () => {
+      repository.findById.mockResolvedValue(
+        storedBet({ status: BetStatus.AWAITING_PAYMENT, paidAt: null }),
+      );
+      const result = await service.update(user, 1, { amount: 8000 });
+      expect(paymentGateway.initiatePayment).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 8000 }),
+      );
+      expect(result.checkout?.amount).toBe(8000);
+    });
+
+    it('a bet placed before payments existed changes as before (P7)', async () => {
+      repository.findById.mockResolvedValue(storedBet({ paidAt: null }));
       await service.update(user, 1, { amount: 8000 });
       const saved: Bet = repository.save.mock.calls[0][0];
       expect(saved.amount).toBe(8000);
-      expect(saved.odds).toBe(2);
       expect(saved.selection).toBe(BetSelection.HOME_WIN);
-      expect(saved.match).toBeUndefined();
+      expect(paymentGateway.initiatePayment).not.toHaveBeenCalled();
     });
 
     it('rejects changes once the match started (C14)', async () => {
@@ -222,13 +323,24 @@ describe('BetsService', () => {
   });
 
   describe('cancel', () => {
-    it('cancels a PENDING bet while the match accepts bets (C15)', async () => {
+    it('cancels a paid bet while the match accepts bets and registers the refund (C15)', async () => {
       repository.findById.mockResolvedValue(storedBet());
       await service.cancel(user, 1);
       const saved: Bet = repository.save.mock.calls[0][0];
       expect(saved.status).toBe(BetStatus.CANCELLED);
       expect(saved.cancelledAt).toBeInstanceOf(Date);
+      expect(saved.refundedAmount).toBe(5000);
       expect(saved.payoutAmount).toBeNull();
+    });
+
+    it('cancels a bet not paid yet without refund', async () => {
+      repository.findById.mockResolvedValue(
+        storedBet({ status: BetStatus.AWAITING_PAYMENT, paidAt: null }),
+      );
+      await service.cancel(user, 1);
+      const saved: Bet = repository.save.mock.calls[0][0];
+      expect(saved.status).toBe(BetStatus.CANCELLED);
+      expect(saved.refundedAmount).toBe(0);
     });
 
     it('rejects cancelling an already cancelled bet', async () => {

@@ -8,6 +8,7 @@ import { EpaycoPaymentGateway } from './gateways/epayco-payment.gateway';
 import { EpaycoSignatureService } from './gateways/epayco-signature.service';
 import { FakePaymentGateway } from './gateways/fake-payment.gateway';
 import { PAYMENT_GATEWAY } from './ports/payment-gateway.port';
+import { PaymentConfirmationRouter } from './services/payment-confirmation-router.service';
 import { PaymentWebhookService } from './services/payment-webhook.service';
 import { PaymentsService } from './services/payments.service';
 
@@ -20,6 +21,7 @@ import { PaymentsService } from './services/payments.service';
     FakePaymentGateway,
     PaymentWebhookService,
     PaymentsService,
+    PaymentConfirmationRouter,
     {
       provide: PAYMENT_GATEWAY,
       useFactory: (
@@ -33,6 +35,6 @@ import { PaymentsService } from './services/payments.service';
       inject: [ConfigService, EpaycoPaymentGateway, FakePaymentGateway],
     },
   ],
-  exports: [PAYMENT_GATEWAY],
+  exports: [PAYMENT_GATEWAY, PaymentConfirmationRouter],
 })
 export class PaymentsModule {}

@@ -109,6 +109,12 @@ export class MatchOddsService {
     await this.getMatchOrFail(matchId);
   }
 
+  // Same rule as assertAcceptingBets, without throwing.
+  async acceptsBets(matchId: number): Promise<boolean> {
+    const odds = await this.repository.findByMatchId(matchId);
+    return !!odds && this.isAcceptingBets(odds);
+  }
+
   // R9 / R10: a bet can be changed or cancelled only while the match accepts bets.
   async assertAcceptingBets(matchId: number, message: string): Promise<void> {
     const odds = await this.repository.findByMatchId(matchId);

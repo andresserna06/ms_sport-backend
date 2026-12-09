@@ -1,4 +1,4 @@
-﻿import { Injectable, Logger } from '@nestjs/common';
+﻿import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApplicationException } from '../../exception/application.exception';
 import { ErrorCase } from '../../exception/error-case.enum';
@@ -7,6 +7,8 @@ import { Ticket } from '../../tickets/entities/ticket.entity';
 import { TicketStatus } from '../../tickets/entities/ticket-status.enum';
 import { EpaycoSignatureService } from '../gateways/epayco-signature.service';
 import { PaymentConfirmationResult } from '../types/payment.types';
+import { PaymentHandlerAck } from '../ports/payment-confirmation-handler.port';
+import { PaymentConfirmationRouter } from './payment-confirmation-router.service';
 
 export interface WebhookAck {
   received: true;
@@ -24,9 +26,10 @@ export class PaymentWebhookService {
     private readonly ticketsService: TicketsService,
     private readonly signatureService: EpaycoSignatureService,
     private readonly configService: ConfigService,
+    @Optional() private readonly router?: PaymentConfirmationRouter,
   ) {}
 
-  async handleEpaycoConfirmation(payload: Record<string, unknown>): Promise<WebhookAck> {
+  async handleEpaycoConfirmation(payload: Record<string, unknown>): Promise<WebhookAck | PaymentHandlerAck> {
     const provider = (this.configService.get<string>('PAYMENT_GATEWAY_PROVIDER') ?? 'epayco').toLowerCase();
     if (provider === 'fake') {
       this.logger.warn('ePayco webhook ignored because PAYMENT_GATEWAY_PROVIDER=fake');
@@ -46,7 +49,10 @@ export class PaymentWebhookService {
     return this.applyConfirmation(confirmation);
   }
 
-  async handleFakeConfirmation(reference: string, status: PaymentConfirmationResult['status']): Promise<WebhookAck> {
+  async handleFakeConfirmation(
+    reference: string,
+    status: PaymentConfirmationResult['status'],
+  ): Promise<WebhookAck | PaymentHandlerAck> {
     const provider = (this.configService.get<string>('PAYMENT_GATEWAY_PROVIDER') ?? 'epayco').toLowerCase();
     if (provider !== 'fake') {
       throw new ApplicationException(ErrorCase.INVALID_OPERATION, 'La confirmación fake solo está disponible cuando PAYMENT_GATEWAY_PROVIDER=fake');
@@ -60,8 +66,13 @@ export class PaymentWebhookService {
     });
   }
 
-  private async applyConfirmation(confirmation: PaymentConfirmationResult): Promise<WebhookAck> {
+  private async applyConfirmation(confirmation: PaymentConfirmationResult): Promise<WebhookAck | PaymentHandlerAck> {
     const reference = confirmation.reference.trim();
+    // References of other modules (e.g. BET-) go to their own handler.
+    const handler = this.router?.resolve(reference);
+    if (handler) {
+      return handler.applyConfirmation({ ...confirmation, reference });
+    }
     const ticket = await this.ticketsService.findByPaymentReference(reference);
     if (!ticket) {
       this.logger.warn(`Webhook ignored: ticket not found reference=${reference}`);

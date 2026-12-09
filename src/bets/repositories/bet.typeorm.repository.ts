@@ -4,7 +4,12 @@ import { FindOptionsRelations, FindOptionsWhere, Repository } from 'typeorm';
 import { translateDatabaseError } from '../../common/persistence/database-errors';
 import { Bet } from '../entities/bet.entity';
 import { BetStatus } from '../entities/bet-status.enum';
-import { BetFilters, BetRepository, BetSettlement } from './bet.repository';
+import {
+  BetChanges,
+  BetFilters,
+  BetRepository,
+  BetSettlement,
+} from './bet.repository';
 
 const RELATIONS: FindOptionsRelations<Bet> = {
   fan: true,
@@ -31,6 +36,29 @@ export class BetTypeOrmRepository implements BetRepository {
 
   findById(id: number): Promise<Bet | null> {
     return this.orm.findOne({ where: { id }, relations: RELATIONS });
+  }
+
+  findByPaymentReference(reference: string): Promise<Bet | null> {
+    return this.orm.findOne({
+      where: [
+        { paymentReference: reference },
+        { adjustmentReference: reference },
+      ],
+      relations: RELATIONS,
+    });
+  }
+
+  async updateIf(
+    id: number,
+    expected: { status: BetStatus; adjustmentReference?: string },
+    changes: BetChanges,
+  ): Promise<boolean> {
+    const where: FindOptionsWhere<Bet> = { id, status: expected.status };
+    if (expected.adjustmentReference !== undefined) {
+      where.adjustmentReference = expected.adjustmentReference;
+    }
+    const result = await this.orm.update(where, changes);
+    return (result.affected ?? 0) > 0;
   }
 
   async save(entity: Bet): Promise<Bet> {

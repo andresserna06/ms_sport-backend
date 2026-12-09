@@ -1,5 +1,10 @@
+// What is being paid. TICKET (GE-04) is the default; BET is HU-GC-11.
+export type PaymentPurpose = 'TICKET' | 'BET';
+
 export interface InitiatePaymentInput {
-  ticketId: number;
+  purpose?: PaymentPurpose;
+  ticketId?: number;
+  betId?: number;
   amount: number;
   currency: 'COP';
   description: string;

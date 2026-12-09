@@ -62,6 +62,17 @@ export class BetsController {
     return this.service.findMyPaymentMethods(user);
   }
 
+  // New checkout for a bet not paid yet.
+  @Post(':id/payment')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthenticatedUserGuard)
+  retryPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @IdParam(idParamPipe()) id: number,
+  ) {
+    return this.service.retryPayment(user, id);
+  }
+
   @Patch(':id/cancel')
   @UseGuards(AuthenticatedUserGuard)
   cancel(
