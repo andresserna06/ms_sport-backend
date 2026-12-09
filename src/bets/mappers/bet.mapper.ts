@@ -37,6 +37,9 @@ export class BetMapper {
       updatedAt: entity.updatedAt,
       cancelledAt: entity.cancelledAt ?? null,
       settledAt: entity.settledAt ?? null,
+      paidAt: entity.paidAt ?? null,
+      pendingAmount: entity.pendingAmount ?? null,
+      refundedAmount: entity.refundedAmount ?? 0,
     };
   }
 

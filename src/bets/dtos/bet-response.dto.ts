@@ -19,6 +19,17 @@ export class BetPaymentMethodDto {
   type!: string | null;
 }
 
+// Checkout of a payment started by the request (place, raise the amount or
+// retry). The frontend opens checkoutUrl; the gateway confirms by webhook.
+export class BetCheckoutDto {
+  gateway!: 'EPAYCO' | 'FAKE';
+  reference!: string;
+  status!: 'PENDING' | 'FAILED';
+  checkoutUrl!: string | null;
+  // What this checkout charges: the bet amount or the difference of a raise.
+  amount!: number;
+}
+
 export class BetResponseDto {
   id!: number;
   fanId!: number;
@@ -35,4 +46,11 @@ export class BetResponseDto {
   updatedAt!: Date;
   cancelledAt!: Date | null;
   settledAt!: Date | null;
+  // Null while the bet amount has not been paid.
+  paidAt!: Date | null;
+  // New amount waiting for the payment of the difference (raise).
+  pendingAmount!: number | null;
+  // Registered refunds (lowered amount, cancellation after paying).
+  refundedAmount!: number;
+  checkout?: BetCheckoutDto;
 }

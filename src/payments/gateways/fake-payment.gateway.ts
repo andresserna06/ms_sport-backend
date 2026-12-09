@@ -8,11 +8,14 @@ import {
 @Injectable()
 export class FakePaymentGateway implements PaymentGateway {
   async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {
+    const isBet = input.purpose === 'BET';
+    const itemId = isBet ? input.betId : input.ticketId;
+    const kind = isBet ? 'BET' : 'TICKET';
     return {
       gateway: 'FAKE',
-      reference: `FAKE-TICKET-${input.ticketId}-${Date.now()}`,
+      reference: `FAKE-${kind}-${itemId}-${Date.now()}`,
       status: 'PENDING',
-      checkoutUrl: `https://fake-payments.local/checkout/${input.ticketId}`,
+      checkoutUrl: `https://fake-payments.local/checkout/${kind.toLowerCase()}/${itemId}`,
     };
   }
 }
